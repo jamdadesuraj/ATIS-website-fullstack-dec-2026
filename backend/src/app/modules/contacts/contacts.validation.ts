@@ -1,14 +1,15 @@
 import { z } from "zod";
 
-// optional Mongo ObjectId: "" / null / undefined -> not stored
-const optionalObjectId = (label: string) =>
-  z
-    .string()
-    .trim()
-    .regex(/^[0-9a-fA-F]{24}$/, `Invalid ${label} id`)
-    .optional()
-    .or(z.literal("").transform(() => undefined))
-    .or(z.null().transform(() => undefined));
+// Allowed subject keys. Keep in sync with the SUBJECTS list in the website form.
+export const SUBJECTS = [
+  "general-enquiry",
+  "product-enquiry",
+  "service-enquiry",
+  "quotation",
+  "support",
+  "partnership",
+  "other",
+] as const;
 
 export const contactSchema = z.object({
   fullName: z
@@ -27,8 +28,12 @@ export const contactSchema = z.object({
     .string()
     .trim()
     .regex(/^[+()\d\s-]{6,25}$/, "Enter a valid phone number"),
-  services: optionalObjectId("service"),
-  products: optionalObjectId("product"),
+  // optional: "" / null / undefined -> not stored
+  subject: z
+    .enum(SUBJECTS, { message: "Invalid subject" })
+    .optional()
+    .or(z.literal("").transform(() => undefined))
+    .or(z.null().transform(() => undefined)),
   message: z
     .string()
     .trim()

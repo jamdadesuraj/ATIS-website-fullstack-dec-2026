@@ -7,9 +7,9 @@ export interface ILocalizedText {
 
 export const COUNTER_FIELDS = [
   "Happycustomers",
-  "Nopreservatives",
-  "protected",
-  "Wereheretohelp",
+  "ProjectsDelivered",
+  "YearsExperience",
+  "ClientRetention",
 ] as const;
 
 export type CounterField = (typeof COUNTER_FIELDS)[number];

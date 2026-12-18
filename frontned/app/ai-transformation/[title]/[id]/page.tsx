@@ -1,5 +1,5 @@
 import { Metadata } from "next";
-import React from "react";
+import React, { Suspense } from "react";
 import ServicesDetails from "./components/ServicesDetails";
 import ContactBanner from "./components/ContactBanner";
 import Strategy from "./components/Strategy";
@@ -108,12 +108,14 @@ const AITrasformationPage = () => {
   return (
     <>
       <AIDetailsHeader />
-      <ServicesDetails />
-      <ContactBanner />
-      <Strategy />
-      <WorkProcess />
-      <WhyChooseUs />
-      <Faq />
+      <Suspense>
+        <ServicesDetails />
+        <ContactBanner />
+        <Strategy />
+        <WorkProcess />
+        <WhyChooseUs />
+        <Faq />
+      </Suspense>
     </>
   );
 };

@@ -16,9 +16,6 @@ import { BsInstagram, BsTwitter } from "react-icons/bs";
 // Change these paths to where your API slices live
 import { useCreateContactMutation } from "@/store/contactApi";
 import { useGetSettingsQuery, type ILocalizedText } from "@/store/settingApi";
-// Check that these two hook names match the exports in your slices
-import { useGetServicesQuery } from "@/store/servicesApi";
-import { useGetProductsQuery } from "@/store/productsApi";
 
 const fraunces = Fraunces({ subsets: ["latin"] });
 const manrope = Manrope({ subsets: ["latin"] });
@@ -43,6 +40,17 @@ const getPageLang = (): Lang => {
 
 const getServerLang = (): Lang => "en";
 
+// Subject keys are saved in the database. Keep in sync with the backend SUBJECTS list.
+const SUBJECTS = [
+  { value: "general-enquiry", en: "General Enquiry", ar: "استفسار عام" },
+  { value: "product-enquiry", en: "Product Enquiry", ar: "استفسار عن منتج" },
+  { value: "service-enquiry", en: "Service Enquiry", ar: "استفسار عن خدمة" },
+  { value: "quotation", en: "Request a Quotation", ar: "طلب عرض سعر" },
+  { value: "support", en: "Support", ar: "الدعم" },
+  { value: "partnership", en: "Partnership", ar: "شراكة" },
+  { value: "other", en: "Other", ar: "أخرى" },
+] as const;
+
 const UI = {
   en: {
     title: "Get in",
@@ -60,8 +68,7 @@ const UI = {
     name: "Your name",
     phone: "Phone number",
     emailField: "Email address",
-    service: "Select service",
-    product: "Select product",
+    subject: "Select subject",
     message: "Your message",
     send: "Send Message",
     sending: "Sending…",
@@ -71,7 +78,6 @@ const UI = {
     loading: "Loading…",
     error: "We couldn't load our contact details.",
     retry: "Try again",
-    listError: "We couldn't load the services list. Try again",
   },
   ar: {
     title: "تواصل",
@@ -88,8 +94,7 @@ const UI = {
     name: "اسمك",
     phone: "رقم الهاتف",
     emailField: "البريد الإلكتروني",
-    service: "اختر الخدمة",
-    product: "اختر المنتج",
+    subject: "اختر الموضوع",
     message: "رسالتك",
     send: "إرسال الرسالة",
     sending: "جارٍ الإرسال…",
@@ -99,60 +104,14 @@ const UI = {
     loading: "جارٍ التحميل…",
     error: "تعذّر تحميل بيانات التواصل.",
     retry: "حاول مرة أخرى",
-    listError: "تعذّر تحميل قائمة الخدمات. حاول مرة أخرى",
   },
 };
-
-// The fields this form reads from a service or product
-type CatalogItem = {
-  _id: string;
-  status?: string;
-  isDeleted?: boolean;
-  [key: string]: unknown;
-};
-
-// Keys checked, in order, to find an item's display name
-const NAME_KEYS = [
-  "name",
-  "title",
-  "serviceName",
-  "productName",
-  "heading",
-  "label",
-];
-
-// Finds the array in a plain array or in { data | items | docs | results | ... }
-const pickArray = (value: unknown): unknown[] | null => {
-  if (Array.isArray(value)) return value;
-  if (value && typeof value === "object") {
-    const obj = value as Record<string, unknown>;
-    for (const key of [
-      "data",
-      "items",
-      "docs",
-      "results",
-      "services",
-      "products",
-    ]) {
-      const found = pickArray(obj[key]);
-      if (found) return found;
-    }
-  }
-  return null;
-};
-
-// Drops hidden items
-const toList = (response: unknown): CatalogItem[] =>
-  ((pickArray(response) ?? []) as CatalogItem[]).filter(
-    (item) => item?._id && !item.isDeleted && item.status !== "inactive",
-  );
 
 const EMPTY_FORM = {
   fullName: "",
   emailAddress: "",
   phone: "",
-  services: "",
-  products: "",
+  subject: "",
   message: "",
 };
 
@@ -223,8 +182,6 @@ const Contact = ({ lang: langProp }: { lang?: Lang }) => {
 
   const { data: settings, isLoading, isError, refetch } = useGetSettingsQuery();
   const [createContact, status] = useCreateContactMutation();
-  const servicesQuery = useGetServicesQuery();
-  const productsQuery = useGetProductsQuery();
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [activeMap, setActiveMap] = useState(0);
@@ -274,22 +231,6 @@ const Contact = ({ lang: langProp }: { lang?: Lang }) => {
     },
   ].filter((s) => s.href);
 
-  const getName = (item: CatalogItem) => {
-    for (const key of NAME_KEYS) {
-      const value = item[key];
-      if (typeof value === "string" && value.trim()) return value.trim();
-      if (value && typeof value === "object") {
-        const label = tr(value as ILocalizedText);
-        if (label) return label;
-      }
-    }
-    return "";
-  };
-
-  // Services and products are independent lists
-  const serviceOptions = toList(servicesQuery.data);
-  const products = toList(productsQuery.data);
-
   const onChange = (
     e: React.ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
@@ -302,36 +243,18 @@ const Contact = ({ lang: langProp }: { lang?: Lang }) => {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const { services: serviceId, products: productId, ...fields } = form;
+    const { subject, ...fields } = form;
 
     try {
       await createContact({
         ...fields,
-        ...(serviceId ? { services: serviceId } : {}),
-        ...(productId ? { products: productId } : {}),
+        ...(subject ? { subject } : {}),
       }).unwrap();
       setForm(EMPTY_FORM);
     } catch {
       // status.isError shows the message, and the typed values stay in place
     }
   };
-
-  const selects = [
-    {
-      name: "services" as const,
-      placeholder: servicesQuery.isLoading ? ui.loading : ui.service,
-      options: serviceOptions,
-      disabled: !serviceOptions.length,
-      required: false,
-    },
-    {
-      name: "products" as const,
-      placeholder: productsQuery.isLoading ? ui.loading : ui.product,
-      options: products,
-      disabled: !products.length,
-      required: false,
-    },
-  ];
 
   return (
     // pl-28 = sidebar width, on the left in both languages
@@ -544,51 +467,33 @@ const Contact = ({ lang: langProp }: { lang?: Lang }) => {
               className={inputClass}
             />
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              {selects.map((s) => (
-                <div key={s.name} className="relative">
-                  <select
-                    name={s.name}
-                    value={form[s.name]}
-                    onChange={onChange}
-                    disabled={s.disabled}
-                    required={s.required}
-                    aria-label={s.placeholder}
-                    className={`${inputClass} appearance-none pe-10 disabled:cursor-not-allowed disabled:opacity-50`}
-                  >
-                    <option value="" className="bg-neutral-900 text-white">
-                      {s.placeholder}
-                    </option>
-                    {s.options.map((o) => (
-                      <option
-                        key={o._id}
-                        value={o._id}
-                        className="bg-neutral-900 text-white"
-                      >
-                        {getName(o)}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    size={16}
-                    className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-white/40"
-                  />
-                </div>
-              ))}
-            </div>
-
-            {(servicesQuery.isError || productsQuery.isError) && (
-              <button
-                type="button"
-                onClick={() => {
-                  servicesQuery.refetch();
-                  productsQuery.refetch();
-                }}
-                className="text-start text-sm text-red-400 underline"
+            {/* Subject */}
+            <div className="relative">
+              <select
+                name="subject"
+                value={form.subject}
+                onChange={onChange}
+                aria-label={ui.subject}
+                className={`${inputClass} appearance-none pe-10`}
               >
-                {ui.listError}
-              </button>
-            )}
+                <option value="" className="bg-neutral-900 text-white">
+                  {ui.subject}
+                </option>
+                {SUBJECTS.map((s) => (
+                  <option
+                    key={s.value}
+                    value={s.value}
+                    className="bg-neutral-900 text-white"
+                  >
+                    {s[lang]}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={16}
+                className="pointer-events-none absolute inset-e-4 top-1/2 -translate-y-1/2 text-white/40"
+              />
+            </div>
 
             <textarea
               name="message"

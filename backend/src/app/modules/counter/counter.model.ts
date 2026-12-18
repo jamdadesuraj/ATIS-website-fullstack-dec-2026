@@ -11,9 +11,9 @@ const localizedText = new Schema(
 
 const counterSchema: Schema = new Schema(
   {
-    protected: { type: localizedText, required: true },
-    Nopreservatives: { type: localizedText, required: true },
-    Wereheretohelp: { type: localizedText, required: true },
+    ProjectsDelivered: { type: localizedText, required: true },
+    YearsExperience: { type: localizedText, required: true },
+    ClientRetention: { type: localizedText, required: true },
     Happycustomers: { type: localizedText, required: true },
     isDeleted: { type: Boolean, default: false },
   },

@@ -26,16 +26,16 @@ const Logo = ({
     !mounted || isLoading ? (
       <span
         aria-busy="true"
-        className="block h-12.5 w-24 animate-pulse rounded-lg bg-white/10"
+        className="block h-12.5 w-24 animate-pulse rounded-lg bg-white/10 lg:h-20 lg:w-40 xl:h-24 xl:w-48"
       />
     ) : (
       <Image
         src={settings?.logo || FALLBACK_LOGO}
         alt="ATIS LOGO"
-        width={150}
-        height={50}
+        width={300}
+        height={100}
         priority
-        className="h-auto max-h-12.5 w-auto max-w-full object-contain"
+        className="h-auto max-h-12.5 w-auto max-w-full object-contain lg:max-h-20 xl:max-h-24"
       />
     );
 

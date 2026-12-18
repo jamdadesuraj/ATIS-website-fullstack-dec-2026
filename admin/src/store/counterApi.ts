@@ -6,8 +6,7 @@ export interface ILocalizedText {
   ar: string
 }
 
-export const COUNTER_FIELDS = [ 'happyCustomers', 'products', 'ordersDelivered', 'customerRating'] as const
-
+export const COUNTER_FIELDS = ['Happycustomers', 'ProjectsDelivered', 'YearsExperience', 'ClientRetention'] as const
 export type CounterField = (typeof COUNTER_FIELDS)[number]
 
 // what we send on create / update

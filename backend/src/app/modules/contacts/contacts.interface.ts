@@ -1,11 +1,10 @@
-import { Document, Types } from "mongoose";
+import { Document } from "mongoose";
 
 export interface IContact extends Document {
   fullName: string;
   emailAddress: string;
   phone: string;
-  services?: Types.ObjectId;
-  products?: Types.ObjectId;
+  subject?: string;
   message: string;
   isDeleted: boolean;
   createdAt: Date;

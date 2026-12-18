@@ -2,13 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
-import { Fraunces, Manrope } from "next/font/google";
+import { Cairo, Fraunces, Manrope } from "next/font/google";
 import { useGetWorkCultureQuery } from "@/store/workCltureApi";
 
 const fraunces = Fraunces({ subsets: ["latin"] });
 const manrope = Manrope({ subsets: ["latin"] });
+const cairo = Cairo({ subsets: ["arabic", "latin"] }); // Arabic font
 
-const lang: "en" | "ca" | "ar" | "en" = "en"; // swap with your locale hook if the site is bilingual
+type Lang = "en" | "ar";
 
 type Photo = {
   id: string;
@@ -16,6 +17,36 @@ type Photo = {
   alt: string;
   /** Tailwind span classes for the desktop bento layout. */
   span?: string;
+};
+
+/* ---------- language hook ----------
+   Reads the current language from <html lang="..."> and updates when it changes.
+   Works with any setup that sets the html lang attribute (next-intl, i18next, custom).
+   If your project has its own hook, replace the body of this function, e.g.:
+     next-intl:     const locale = useLocale();
+     react-i18next: const { i18n } = useTranslation(); const locale = i18n.language;
+     redux:         const locale = useSelector((s: RootState) => s.language.lang);
+   and return  locale?.startsWith("ar") ? "ar" : "en";
+*/
+const useLang = (): Lang => {
+  const [lang, setLang] = useState<Lang>("en");
+
+  useEffect(() => {
+    const read = () => {
+      const html = document.documentElement.lang || "en";
+      setLang(html.toLowerCase().startsWith("ar") ? "ar" : "en");
+    };
+    read();
+
+    const mo = new MutationObserver(read);
+    mo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["lang", "dir"],
+    });
+    return () => mo.disconnect();
+  }, []);
+
+  return lang;
 };
 
 /* ---------- helpers (outside the component) ---------- */
@@ -29,6 +60,35 @@ const gridClass =
   "mt-12 grid grid-cols-2 auto-rows-37.5 gap-3 sm:auto-rows-47.5 md:grid-cols-4 md:auto-rows-50 md:gap-4 grid-flow-dense";
 
 const bigSpan = "md:col-span-2 md:row-span-2";
+
+const gradientText =
+  "bg-linear-to-r from-[#4169E1] to-indigo-300 bg-clip-text text-transparent";
+
+// colours the highlight words inside the title; if they are not part of it, adds them after
+const renderHeading = (title: string, highlight: string) => {
+  if (!highlight) return title;
+  if (!title) return <span className={gradientText}>{highlight}</span>;
+
+  const start = title.toLowerCase().indexOf(highlight.toLowerCase());
+
+  if (start === -1) {
+    return (
+      <>
+        {title} <span className={gradientText}>{highlight}</span>
+      </>
+    );
+  }
+
+  const end = start + highlight.length;
+
+  return (
+    <>
+      {title.slice(0, start)}
+      <span className={gradientText}>{title.slice(start, end)}</span>
+      {title.slice(end)}
+    </>
+  );
+};
 
 /* ---------- skeleton ---------- */
 const Bar = ({ className = "" }: { className?: string }) => (
@@ -44,6 +104,12 @@ const PhotoSkeleton = ({ big }: { big?: boolean }) => (
 );
 
 const WorkClucture = () => {
+  const lang = useLang();
+  const isAr = lang === "ar";
+  const dir = isAr ? "rtl" : "ltr";
+  const headingFont = isAr ? cairo.className : fraunces.className;
+  const bodyFont = isAr ? cairo.className : manrope.className;
+
   const ref = useRef<HTMLElement>(null);
   const [show, setShow] = useState(false);
   const [active, setActive] = useState<number | null>(null);
@@ -55,13 +121,29 @@ const WorkClucture = () => {
 
   // first document holds the heading + images
   const section = data?.[0];
-  const heading = section?.title?.[lang === "ar" ? "ar" : "en"];
+
+  // heading from the API (follows the current language, falls back to English)
+  const title = (section?.title?.[lang] || section?.title?.en || "").trim();
+  const highlightText = (
+    section?.highlightText?.[lang] ||
+    section?.highlightText?.en ||
+    ""
+  ).trim();
+  const subTitle = (
+    section?.subTitle?.[lang] ||
+    section?.subTitle?.en ||
+    ""
+  ).trim();
+
+  const altBase =
+    [title, highlightText].filter(Boolean).join(" ") || "Work culture";
+
   const photos: Photo[] = (section?.imgList ?? [])
     .filter((im) => im.status === "active" && !!im.img)
     .map((im, i) => ({
       id: im._id,
       src: im.img as string,
-      alt: `${heading ?? "Work culture"} photo ${i + 1}`,
+      alt: `${altBase} photo ${i + 1}`,
       span: i === 0 ? bigSpan : undefined,
     }));
 
@@ -116,7 +198,7 @@ const WorkClucture = () => {
     <section
       ref={ref}
       id="work-culture"
-      className={`${manrope.className} relative overflow-hidden bg-[#070b1a] py-20 text-white lg:pl-28`}
+      className={`${bodyFont} relative overflow-hidden bg-[#070b1a] py-20 text-white lg:pl-28`}
     >
       <style>{`
         @keyframes glowFloat { 0%,100%{transform:translate(-50%,0) scale(1)} 50%{transform:translate(-50%,30px) scale(1.12)} }
@@ -159,8 +241,9 @@ const WorkClucture = () => {
       </div>
 
       <div className="relative mx-auto max-w-7xl px-5 lg:px-10">
-        {/* ---------- Heading ---------- */}
+        {/* ---------- Heading (dynamic: title + highlight + subtitle from the API) ---------- */}
         <div
+          dir={dir}
           className={`mx-auto max-w-3xl text-center transition-all duration-700 ${
             show ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"
           }`}
@@ -173,23 +256,24 @@ const WorkClucture = () => {
             </div>
           ) : (
             <>
-              <h2
-                className={`${fraunces.className} mt-4 text-4xl font-semibold leading-tight sm:text-5xl lg:text-4xl`}
-              >
-                {section?.title?.[lang === "ar" ? "ar" : "en"]}{" "}
-                <span className="bg-linear-to-r from-[#4169E1] to-indigo-300 bg-clip-text text-transparent">
-                  {section?.highlightText?.[lang === "ar" ? "ar" : "en"]}
-                </span>
-              </h2>
-              <p className="mt-5 text-sm leading-7 text-white/60 sm:text-xs">
-                {section?.subTitle?.[lang === "ar" ? "ar" : "en"]}
-              </p>
+              {(title || highlightText) && (
+                <h2
+                  className={`${headingFont} mt-4 text-4xl font-semibold leading-tight sm:text-5xl lg:text-4xl`}
+                >
+                  {renderHeading(title, highlightText)}
+                </h2>
+              )}
+              {subTitle && (
+                <p className="mt-5 text-sm leading-7 text-white/60 sm:text-xs">
+                  {subTitle}
+                </p>
+              )}
             </>
           )}
         </div>
 
         {/* ---------- Image gallery (images only) ---------- */}
-        <div className={gridClass}>
+        <div dir="ltr" className={gridClass}>
           {isLoading
             ? Array.from({ length: 4 }).map((_, i) => (
                 <PhotoSkeleton key={i} big={i === 0} />
@@ -245,6 +329,7 @@ const WorkClucture = () => {
           role="dialog"
           aria-modal="true"
           aria-label={photos[active].alt}
+          dir="ltr"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm"
           onClick={() => setActive(null)}
         >

@@ -2,19 +2,51 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Fraunces, Manrope } from "next/font/google";
+import { Cairo, Fraunces, Manrope } from "next/font/google";
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useGetProductsQuery } from "@/store/productsApi";
 
 const fraunces = Fraunces({ subsets: ["latin"] });
 const manrope = Manrope({ subsets: ["latin"] });
+const cairo = Cairo({ subsets: ["arabic", "latin"] }); // Arabic font
 
-const lang: "en" | "ar" = "en"; // swap with your locale hook if the site is bilingual
+type Lang = "en" | "ar";
+
 const FALLBACK_IMG = "/img/nav/24.jpeg";
 
-type Product = { id: string; title: string; img: string };
+type Product = { id: string; slug: string; title: string; img: string };
 
 const GAP = 24; // keep in sync with gap-6
+
+/* ---------- language hook ----------
+   Reads the current language from <html lang="..."> and updates when it changes.
+   Works with any setup that sets the html lang attribute (next-intl, i18next, custom).
+   If your project has its own hook, replace the body of this function, e.g.:
+     next-intl:    const locale = useLocale();
+     react-i18next: const { i18n } = useTranslation(); const locale = i18n.language;
+     redux:        const locale = useSelector((s: RootState) => s.language.lang);
+   and return  locale?.startsWith("ar") ? "ar" : "en";
+*/
+const useLang = (): Lang => {
+  const [lang, setLang] = useState<Lang>("en");
+
+  useEffect(() => {
+    const read = () => {
+      const html = document.documentElement.lang || "en";
+      setLang(html.toLowerCase().startsWith("ar") ? "ar" : "en");
+    };
+    read();
+
+    const mo = new MutationObserver(read);
+    mo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["lang", "dir"],
+    });
+    return () => mo.disconnect();
+  }, []);
+
+  return lang;
+};
 
 /* ---------- helpers (outside the component) ---------- */
 const onMove = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -73,6 +105,12 @@ const ProductSkeleton = () => (
 );
 
 const OurProducts = () => {
+  const lang = useLang();
+  const isAr = lang === "ar";
+  const dir = isAr ? "rtl" : "ltr";
+  const headingFont = isAr ? cairo.className : fraunces.className;
+  const bodyFont = isAr ? cairo.className : manrope.className;
+
   const ref = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const [show, setShow] = useState(false);
@@ -83,7 +121,7 @@ const OurProducts = () => {
 
   const { data, isLoading, isError } = useGetProductsQuery();
 
-  // heading from the API
+  // heading from the API (follows the current language)
   const title = data?.title?.[lang]?.trim() ?? "";
   const highlightText = data?.highlightText?.[lang]?.trim() ?? "";
   const subTitle = data?.subTitle?.[lang]?.trim() ?? "";
@@ -92,7 +130,9 @@ const OurProducts = () => {
     .filter((p) => !p.isDeleted)
     .map((p) => ({
       id: p._id,
-      title: p.productName?.[lang] ?? "",
+      // English name is used in the URL so links stay short and clean in Arabic too
+      slug: p.productName?.en ?? p.productName?.[lang] ?? "",
+      title: p.productName?.[lang] || p.productName?.en || "",
       img: p.images?.[0] || FALLBACK_IMG,
     }));
 
@@ -181,7 +221,7 @@ const OurProducts = () => {
     <section
       ref={ref}
       id="our-products"
-      className={`${manrope.className} relative overflow-hidden bg-black py-10 text-white lg:py-10 lg:pl-28`}
+      className={`${bodyFont} relative overflow-hidden bg-black py-10 text-white lg:py-10 lg:pl-28`}
     >
       <style>{`
         .products-track{scrollbar-width:none;-ms-overflow-style:none}
@@ -211,11 +251,13 @@ const OurProducts = () => {
       <div className="relative mx-auto max-w-7xl px-5 lg:px-10">
         {/* ---------- Heading + arrows ---------- */}
         <div
+          dir="ltr"
           className={`flex flex-col gap-6 transition-all duration-700 md:flex-row md:items-end md:justify-between ${
             show ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"
           }`}
         >
-          <div className="max-w-2xl">
+          {/* heading block follows the language direction */}
+          <div dir={dir} className="max-w-2xl">
             {isLoading ? (
               <>
                 <Bar className="h-9 w-56" />
@@ -226,7 +268,7 @@ const OurProducts = () => {
               <>
                 {(title || highlightText) && (
                   <h2
-                    className={`${fraunces.className} mt-0 text-3xl font-semibold leading-tight sm:text-3xl lg:text-4xl`}
+                    className={`${headingFont} mt-0 text-3xl font-semibold leading-tight sm:text-3xl lg:text-4xl`}
                   >
                     {renderHeading(title, highlightText)}
                   </h2>
@@ -262,9 +304,10 @@ const OurProducts = () => {
           </div>
         </div>
 
-        {/* ---------- Slider ---------- */}
+        {/* ---------- Slider (kept LTR so scroll math keeps working) ---------- */}
         <div
           ref={track}
+          dir="ltr"
           onScroll={update}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -282,7 +325,7 @@ const OurProducts = () => {
                 <Link
                   key={p.id}
                   data-card
-                  href={`/products/${encodeURIComponent(p.title)}/${p.id}`}
+                  href={`/products/${encodeURIComponent(p.slug)}/${p.id}`}
                   draggable={false}
                   onMouseMove={onMove}
                   onClickCapture={(e) => {
@@ -334,8 +377,8 @@ const OurProducts = () => {
                     </span>
                   </div>
 
-                  {/* title */}
-                  <div className="px-1 pt-4">
+                  {/* title (follows the language direction) */}
+                  <div dir={dir} className="px-1 pt-4">
                     <h3 className="text-[15px] font-medium text-white/90 transition group-hover:text-[#8aa4ff]">
                       {p.title}
                     </h3>
@@ -348,7 +391,10 @@ const OurProducts = () => {
         </div>
 
         {/* ---------- Progress bar ---------- */}
-        <div className="h-0.5 w-full overflow-hidden rounded-full bg-white/10">
+        <div
+          dir="ltr"
+          className="h-0.5 w-full overflow-hidden rounded-full bg-white/10"
+        >
           <div
             className="h-full rounded-full bg-linear-to-r from-[#4169E1] to-indigo-300 transition-[width] duration-200"
             style={{ width: `${Math.max(progress * 100, 12)}%` }}

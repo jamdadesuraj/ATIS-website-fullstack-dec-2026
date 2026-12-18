@@ -6,12 +6,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, X } from "lucide-react";
 import ThemeBtn from "./ThemeBtn";
-import { getItemHref, navLinks } from "../data/navData";
+import { getItemHref, useNavLinks } from "../data/navData";
+import LangToggle from "./LanguageToggle";
 
 type Props = { open: boolean; onClose: () => void };
 
 const MobileMenu = ({ open, onClose }: Props) => {
   const pathname = usePathname();
+  const navLinks = useNavLinks(); // translated labels + API dropdown items
   const [expanded, setExpanded] = useState<string | null>(null);
 
   // collapse any open section when the drawer closes
@@ -69,15 +71,15 @@ const MobileMenu = ({ open, onClose }: Props) => {
 
         <ul className="flex-1 overflow-y-auto px-5 pb-6">
           {navLinks.map((l) => {
-            const isOpen = expanded === l.label;
+            const isOpen = expanded === l.href;
 
             return (
-              <li key={l.label} className="border-b border-white/10">
+              <li key={l.href} className="border-b border-white/10">
                 {l.items ? (
                   <>
                     <button
                       type="button"
-                      onClick={() => setExpanded(isOpen ? null : l.label)}
+                      onClick={() => setExpanded(isOpen ? null : l.href)}
                       aria-expanded={isOpen}
                       className="flex w-full items-center justify-between py-4 text-lg"
                     >
@@ -92,6 +94,7 @@ const MobileMenu = ({ open, onClose }: Props) => {
                         {l.items.map((i) => {
                           // same helper the desktop Navbar uses, so the key
                           // and the link are always defined and unique
+                          // e.g. Company -> /company/about-us
                           const href = getItemHref(l, i);
                           const current = pathname === href;
 
@@ -154,6 +157,10 @@ const MobileMenu = ({ open, onClose }: Props) => {
             href="/contact"
             className="w-full bg-white"
           />
+        </div>
+
+        <div className="px-5 py-3">
+          <LangToggle />
         </div>
       </aside>
     </>

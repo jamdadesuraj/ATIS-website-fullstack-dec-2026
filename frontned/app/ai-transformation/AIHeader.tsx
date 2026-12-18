@@ -5,33 +5,33 @@ import PageHeader from "@/app/portfolio/components/BreadBanner";
 import { useGetSeoPagesQuery } from "@/store/seoPagesApi";
 import { useGetSettingsQuery } from "@/store/settingApi";
 
-const DEFAULT_TITLE = "AI Transformation";
-const DEFAULT_SUBTITLE =
-  "Discover how AL Tharwaneya Integrated Solutions helps businesses adopt AI to work smarter, scale, and innovate.";
-const DEFAULT_BG = "/img/breadcrumb/b3.jpg"; // change if this page has its own image
-const DEFAULT_LOGO = "/img/logo/logo.webp";
-
+type Lang = "en" | "ar";
 type Logo = string | { en?: string; ar?: string } | undefined;
 
-const AIHeader = ({ lang = "en" }: { lang?: "en" | "ar" }) => {
+const AIHeader = ({ lang = "en" }: { lang?: Lang }) => {
   const { data } = useGetSeoPagesQuery();
   const { data: settings } = useGetSettingsQuery();
 
   const seo = data?.[0];
+  console.log("seodata", seo);
   const setting = Array.isArray(settings) ? settings[0] : settings;
   const logo = setting?.logo as Logo;
 
-  const title = seo?.aiTrasformationTitle?.[lang] || DEFAULT_TITLE;
-  const logoSrc =
-    (typeof logo === "string" ? logo : logo?.[lang]) || DEFAULT_LOGO;
+  const title = seo?.aiTrasformationTitle?.[lang];
+  const subtitle = seo?.aiTrasformationSubTitle?.[lang];
+  const backgroundSrc = seo?.aiTrasformationBgImage?.[lang];
+  const logoSrc = typeof logo === "string" ? logo : logo?.[lang];
+
+  // Nothing static: wait until the API has returned the content
+  if (!seo || !title || !backgroundSrc) return null;
 
   return (
     <PageHeader
       breadcrumbs={[{ label: "Home", href: "/" }, { label: title }]}
       title={title}
-      subtitle={seo?.aiTrasformationSubTitle?.[lang] || DEFAULT_SUBTITLE}
-      logoSrc={logoSrc}
-      backgroundSrc={seo?.aiTrasformationBgImage?.[lang] || DEFAULT_BG}
+      subtitle={subtitle ?? ""}
+      logoSrc={logoSrc ?? ""}
+      backgroundSrc={backgroundSrc}
     />
   );
 };

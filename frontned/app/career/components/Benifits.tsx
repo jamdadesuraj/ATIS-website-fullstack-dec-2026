@@ -1,13 +1,31 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Award } from "lucide-react";
-import { Fraunces, Manrope } from "next/font/google";
+import { Cairo, Fraunces, Manrope } from "next/font/google";
 import { useGetCareerBenifitsQuery } from "@/store/careerBenifitsApi"; // adjust path
 
 const fraunces = Fraunces({ subsets: ["latin"] });
 const manrope = Manrope({ subsets: ["latin"] });
+const cairo = Cairo({ subsets: ["arabic", "latin"] });
 
-const lang: "en" | "ar" = "en"; // swap with your locale hook if the site is bilingual
+type Lang = "en" | "ar";
+
+/* ---------- language: follows <html lang="..." dir="..."> ---------- */
+const subscribe = (onChange: () => void) => {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["lang", "dir"],
+  });
+  return () => observer.disconnect();
+};
+
+const getPageLang = (): Lang => {
+  const { lang, dir } = document.documentElement;
+  return lang.toLowerCase().startsWith("ar") || dir === "rtl" ? "ar" : "en";
+};
+
+const getServerLang = (): Lang => "en";
 
 /* ---------- helpers (outside the component) ---------- */
 const onMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -41,7 +59,18 @@ const CellSkeleton = () => (
   </div>
 );
 
-const Benifits = () => {
+const Benifits = ({ lang: langProp }: { lang?: Lang }) => {
+  const pageLang = useSyncExternalStore(subscribe, getPageLang, getServerLang);
+  const lang = langProp ?? pageLang;
+  const isAr = lang === "ar";
+
+  // picks the current language, falls back to English when it is empty
+  const tr = (value?: { en?: string; ar?: string }) =>
+    value?.[lang]?.trim() || value?.en?.trim() || "";
+
+  const bodyFont = isAr ? cairo.className : manrope.className;
+  const headingFont = isAr ? cairo.className : fraunces.className;
+
   const ref = useRef<HTMLElement>(null);
   const [show, setShow] = useState(false);
 
@@ -76,7 +105,9 @@ const Benifits = () => {
     <section
       ref={ref}
       id="benefits"
-      className={`${manrope.className} relative overflow-hidden bg-black py-15 text-white lg:pl-28`}
+      dir={isAr ? "rtl" : "ltr"}
+      lang={lang}
+      className={`${bodyFont} relative overflow-hidden bg-black py-15 text-white lg:pl-28`}
     >
       {/* dot grid */}
       <div
@@ -108,16 +139,16 @@ const Benifits = () => {
           ) : (
             <>
               <h2
-                className={`${fraunces.className} mt-0 text-4xl font-semibold leading-tight sm:text-5xl lg:text-4xl`}
+                className={`${headingFont} mt-0 text-4xl font-semibold leading-tight sm:text-5xl lg:text-4xl`}
               >
-                {section?.title?.[lang]}{" "}
+                {tr(section?.title)}{" "}
                 <span className="bg-linear-to-r from-[#4169E1] to-indigo-300 bg-clip-text text-transparent">
-                  {section?.highlightText?.[lang]}
+                  {tr(section?.highlightText)}
                 </span>
               </h2>
 
               <p className="mt-5 text-sm leading-7 text-white/60 sm:text-xs">
-                {section?.subTitle?.[lang]}
+                {tr(section?.subTitle)}
               </p>
             </>
           )}
@@ -169,12 +200,12 @@ const Benifits = () => {
                       )}
                     </div>
                     <h3
-                      className={`${fraunces.className} flex-1 text-base font-semibold leading-snug transition group-hover:text-[#8aa4ff]`}
+                      className={`${headingFont} flex-1 text-base font-semibold leading-snug transition group-hover:text-[#8aa4ff]`}
                     >
-                      {b.title?.[lang]}
+                      {tr(b.title)}
                     </h3>
                     <span
-                      className={`${fraunces.className} text-lg font-semibold text-white/15 transition group-hover:text-[#4169E1]/50`}
+                      className={`${headingFont} text-lg font-semibold text-white/15 transition group-hover:text-[#4169E1]/50`}
                     >
                       {String(i + 1).padStart(2, "0")}
                     </span>
@@ -182,7 +213,7 @@ const Benifits = () => {
 
                   {/* description */}
                   <p className="relative z-10 mt-3 text-[12.5px] leading-5 text-white/55">
-                    {b.subTitle?.[lang]}
+                    {tr(b.subTitle)}
                   </p>
                 </div>
               ))}

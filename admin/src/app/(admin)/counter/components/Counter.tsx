@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { Card, CardBody, CardHeader, CardTitle, Col, Row } from 'react-bootstrap'
 import { toast } from 'react-toastify'
-import { useCreateCounterMutation, useGetCounterQuery, useUpdateCounterMutation } from '@/store/counterApi'
+import { COUNTER_FIELDS, useCreateCounterMutation, useGetCounterQuery, useUpdateCounterMutation } from '@/store/counterApi'
 import type { CounterField, CounterPayload } from '@/store/counterApi'
 
 type Lang = 'en' | 'ar'
@@ -13,18 +13,20 @@ const LANGS: { lang: Lang; heading: string }[] = [
   { lang: 'ar', heading: 'Counter (Arabic)' },
 ]
 
-// label + grid width for each field
-// `name` must match the backend keys exactly
-const FIELDS: { name: CounterField; label: string; md: number }[] = [
-  // @ts-ignore
-  { name: 'protected', label: 'Projects Delivered', md: 3 },
-  // @ts-ignore
-  { name: 'Nopreservatives', label: 'Years Experience', md: 3 },
-  // @ts-ignore
-  { name: 'Happycustomers', label: 'Happy Clients', md: 3 },
-  // @ts-ignore
-  { name: 'Wereheretohelp', label: 'Client Retention', md: 3 },
-]
+// Field keys come straight from counterApi (COUNTER_FIELDS), the same keys the website reads,
+// so the admin form and the frontend can never go out of sync.
+const FIELD_LABELS: Record<CounterField, string> = {
+  ProjectsDelivered: 'Projects Delivered',
+  YearsExperience: 'Years Experience',
+  Happycustomers: 'Happy Customers',
+  ClientRetention: 'Client Retention',
+}
+
+const FIELDS: { name: CounterField; label: string; md: number }[] = COUNTER_FIELDS.map((name) => ({
+  name,
+  label: FIELD_LABELS[name],
+  md: 3,
+}))
 
 const EMPTY_FORM = FIELDS.reduce((acc, { name }) => {
   acc[name] = { en: '', ar: '' }

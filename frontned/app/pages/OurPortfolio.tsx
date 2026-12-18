@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Cairo, Fraunces, Manrope } from "next/font/google";
-import { ArrowUpRight } from "lucide-react";
+
 import { useLanguage } from "@/providers/LanguageContext";
 import { ILocalizedText, useGetPortfolioQuery } from "@/store/portfolioApi";
 
@@ -299,7 +299,7 @@ const OurPortfolio = () => {
               {list.map((p, i) => (
                 <Link
                   key={p._id}
-                  href={`/portfolio/${p._id}`}
+                  href={`#`}
                   onMouseMove={onMove}
                   style={{
                     animation: show
@@ -343,11 +343,6 @@ const OurPortfolio = () => {
                       className={`${fraunces.className} absolute inset-s-5 top-4 text-3xl font-semibold text-white/80`}
                     >
                       {String(i + 1).padStart(2, "0")}
-                    </span>
-
-                    {/* arrow */}
-                    <span className="absolute inset-e-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-black/40 text-white backdrop-blur transition duration-300 group-hover:rotate-45 group-hover:border-[#4169E1] group-hover:bg-[#4169E1]">
-                      <ArrowUpRight size={18} className="rtl:-scale-x-100" />
                     </span>
 
                     {/* text */}

@@ -33,9 +33,9 @@ const fallback = {
 // The counter API sends the numbers; the labels live here
 const counterLabels: Record<CounterField, ILocalizedText> = {
   Happycustomers: { en: "Happy Customers", ar: "عملاء سعداء" },
-  Nopreservatives: { en: "No Preservatives", ar: "بدون مواد حافظة" },
-  protected: { en: "Protected", ar: "محمي" },
-  Wereheretohelp: { en: "We're Here to Help", ar: "نحن هنا للمساعدة" },
+  ProjectsDelivered: { en: "Projects Delivered", ar: "مشاريع منجزة" },
+  YearsExperience: { en: "Years Experience", ar: "سنوات الخبرة" },
+  ClientRetention: { en: "Client Retention", ar: "الاحتفاظ بالعملاء" },
 };
 
 const messages = {
@@ -180,8 +180,6 @@ const OurClients = () => {
 
   const clients = useGetOurClientsQuery({ clientStatus: "active" });
   const counter = useGetCounterQuery();
-
-  console.log("counter", counter);
 
   // isUninitialized covers the server render, so the skeletons show first
   const loading =

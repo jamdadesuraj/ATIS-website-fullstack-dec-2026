@@ -55,7 +55,9 @@ const Services = () => {
 
   const { data, isLoading, isError } = useGetServicesQuery();
   const section = data && !data.isDeleted ? data : null;
-  const services = section?.service?.filter((s) => !s.isDeleted) ?? [];
+  // sirf pehli 3 services dikhao (baaki /services page par)
+  const services =
+    section?.service?.filter((s) => !s.isDeleted).slice(0, 3) ?? [];
 
   return (
     // lg:pl-28 = sidebar width, taaki content sidebar ke peeche na chhupe
@@ -165,6 +167,9 @@ const Services = () => {
                   id={toSlug(s.serviceName?.en) ?? s._id}
                   className="relative grid items-center gap-8 lg:grid-cols-2 lg:gap-24"
                 >
+                  {/* horizontal line: image <-> dot <-> content */}
+                  <span className="pointer-events-none absolute left-1/2 top-1/2 hidden h-px w-15 -translate-x-1/2 -translate-y-1/2 bg-[#4169E1] shadow-[0_0_12px_1px_rgba(65,105,225,0.7)] lg:block" />
+
                   {/* center dot */}
                   <span className="absolute left-1/2 top-1/2 z-10 hidden h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#4169E1] bg-neutral-950 shadow-[0_0_20px_4px_rgba(65,105,225,0.6)] lg:block" />
 
@@ -191,10 +196,8 @@ const Services = () => {
 
                   {/* Content */}
                   <div className={reverse ? "lg:order-1" : "lg:order-2"}>
-                    <div className="mb-5 h-px w-full bg-linear-to-r from-[#4169E1] to-transparent rtl:bg-linear-to-l" />
-
                     <h2
-                      className={`${fraunces.className} text-2xl font-semibold leading-snug sm:text-3xl`}
+                      className={`${fraunces.className} pt-5 text-2xl font-semibold leading-snug sm:text-3xl`}
                     >
                       {t(s.serviceName)}
                     </h2>

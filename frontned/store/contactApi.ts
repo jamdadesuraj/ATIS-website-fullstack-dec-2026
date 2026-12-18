@@ -1,34 +1,23 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
-import { IServices } from "./servicesApi";
-import { IProduct } from "./productsApi";
-
-// Populated reference (backend populates `name`; adjust if your schemas use another field).
-// It is null when the referenced service/product has been removed.
-export interface IContactRef {
-  _id: string;
-  name?: string;
-}
 
 export interface IContact {
   _id: string;
   fullName: string;
   emailAddress: string;
   phone: string;
-  services?: IServices | null;
-  products?: IProduct | null;
+  subject?: string;
   message: string;
   isDeleted: boolean;
-  createdAt: string;
-  updatedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
-// What the public contact form sends. `services` / `products` are ObjectId strings.
+// What the public contact form sends. `subject` is a key from the SUBJECTS list.
 export interface ContactPayload {
   fullName: string;
   emailAddress: string;
   phone: string;
-  services?: string;
-  products?: string;
+  subject?: string;
   message: string;
 }
 

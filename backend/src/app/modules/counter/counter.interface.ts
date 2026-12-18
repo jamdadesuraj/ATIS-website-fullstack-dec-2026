@@ -6,9 +6,9 @@ export interface ILocalizedText {
 }
 
 export interface ICounter extends Document {
-  protected: ILocalizedText;
-  Nopreservatives: ILocalizedText;
-  Wereheretohelp: ILocalizedText;
+  ProjectsDelivered: ILocalizedText;
+  YearsExperience: ILocalizedText;
+  ClientRetention: ILocalizedText;
   Happycustomers: ILocalizedText;
   isDeleted: boolean;
   createdAt: Date;

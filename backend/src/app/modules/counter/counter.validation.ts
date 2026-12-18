@@ -10,17 +10,17 @@ const partialLocalized = (label: string) =>
   localized(label).partial().optional();
 
 export const counterSchema = z.object({
-  protected: localized("Protected"),
-  Nopreservatives: localized("No preservatives"),
-  Wereheretohelp: localized("We're here to help"),
+  ProjectsDelivered: localized("Projects delivered"),
+  YearsExperience: localized("Years experience"),
+  ClientRetention: localized("Client retention"),
   Happycustomers: localized("Happy customers"),
   isDeleted: z.boolean().optional(),
 });
 
 export const updateCounterSchema = z.object({
-  protected: partialLocalized("Protected"),
-  Nopreservatives: partialLocalized("No preservatives"),
-  Wereheretohelp: partialLocalized("We're here to help"),
+  ProjectsDelivered: partialLocalized("Projects delivered"),
+  YearsExperience: partialLocalized("Years experience"),
+  ClientRetention: partialLocalized("Client retention"),
   Happycustomers: partialLocalized("Happy customers"),
   isDeleted: z.boolean().optional(),
 });

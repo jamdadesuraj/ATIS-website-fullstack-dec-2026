@@ -1,16 +1,45 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Fraunces, Manrope } from "next/font/google";
+import { Cairo, Fraunces, Manrope } from "next/font/google";
 import { ArrowUpRight, Clock } from "lucide-react";
 import { IBlogPost, useGetBlogsQuery } from "@/store/blogsApi";
 
 const fraunces = Fraunces({ subsets: ["latin"] });
 const manrope = Manrope({ subsets: ["latin"] });
+const cairo = Cairo({ subsets: ["arabic", "latin"] });
 
-const lang: "en" | "ar" = "en"; // swap with your locale hook if the site is bilingual
+type Lang = "en" | "ar";
+type Localized = { en?: string; ar?: string };
+
 const FALLBACK_IMG = "/img/blog/1.webp";
+
+const UI = {
+  en: { more: "More Insights" },
+  ar: { more: "المزيد من المقالات" },
+};
+
+/* ---------- language: follows <html lang="..." dir="..."> ---------- */
+const subscribe = (onChange: () => void) => {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["lang", "dir"],
+  });
+  return () => observer.disconnect();
+};
+
+const getPageLang = (): Lang => {
+  const { lang, dir } = document.documentElement;
+  return lang.toLowerCase().startsWith("ar") || dir === "rtl" ? "ar" : "en";
+};
+
+const getServerLang = (): Lang => "en";
+
+// picks the current language, falls back to English when it is empty
+const pick = (value: Localized | undefined, lang: Lang) =>
+  value?.[lang]?.trim() || value?.en?.trim() || "";
 
 type Insight = {
   id: string; // post _id -> /blog/[id]
@@ -22,19 +51,25 @@ type Insight = {
   img: string;
 };
 
-const toInsight = (p: IBlogPost, createdAt: string): Insight => ({
-  id: p._id,
-  title: p.title?.[lang] ?? "",
-  desc: p.shortDesc?.[lang] ?? "",
-  tag: p.category?.[lang] ?? "",
-  read: p.readTime?.[lang] ?? "",
-  date: new Date(createdAt).toLocaleDateString("en-US", {
-    month: "short",
-    day: "2-digit",
-    year: "numeric",
-  }),
-  img: p.img || FALLBACK_IMG,
-});
+const toInsight = (p: IBlogPost, createdAt: string, lang: Lang): Insight => {
+  const created = new Date(createdAt);
+
+  return {
+    id: p._id,
+    title: pick(p.title, lang),
+    desc: pick(p.shortDesc, lang),
+    tag: pick(p.category, lang),
+    read: pick(p.readTime, lang),
+    date: Number.isNaN(created.getTime())
+      ? ""
+      : created.toLocaleDateString(lang === "ar" ? "ar-AE" : "en-US", {
+          month: "short",
+          day: "2-digit",
+          year: "numeric",
+        }),
+    img: p.img || FALLBACK_IMG,
+  };
+};
 
 /* ---------- helpers (outside the component) ---------- */
 const onMove = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -63,8 +98,8 @@ const FeaturedSkeleton = () => (
   <div className="rounded-3xl bg-white/10 p-px">
     <div className="relative min-h-105 overflow-hidden rounded-[23px] bg-neutral-950 lg:min-h-140">
       <div className="absolute inset-0 animate-pulse bg-white/5" />
-      <Bar className="absolute left-5 top-5 h-7 w-28 rounded-full" />
-      <Bar className="absolute right-5 top-5 h-11 w-11 rounded-full" />
+      <Bar className="absolute start-5 top-5 h-7 w-28 rounded-full" />
+      <Bar className="absolute end-5 top-5 h-11 w-11 rounded-full" />
       <div className="absolute inset-x-0 bottom-0 space-y-3 p-6 sm:p-8">
         <Bar className="h-3 w-40" />
         <Bar className="h-7 w-11/12" />
@@ -114,7 +149,16 @@ const CardSkeleton = () => (
   </div>
 );
 
-const BlogList = () => {
+const BlogList = ({ lang: langProp }: { lang?: Lang }) => {
+  const pageLang = useSyncExternalStore(subscribe, getPageLang, getServerLang);
+  const lang = langProp ?? pageLang;
+  const isAr = lang === "ar";
+  const ui = UI[lang];
+
+  const bodyFont = isAr ? cairo.className : manrope.className;
+  const headingFont = isAr ? cairo.className : fraunces.className;
+  const tagStyle = isAr ? "" : "uppercase tracking-widest";
+
   const ref = useRef<HTMLElement>(null);
   const [show, setShow] = useState(false);
 
@@ -142,7 +186,7 @@ const BlogList = () => {
   const section = data?.[0];
   const posts: Insight[] = (section?.blogList ?? [])
     .filter((p) => p.status === "active")
-    .map((p) => toInsight(p, section!.createdAt));
+    .map((p) => toInsight(p, section!.createdAt, lang));
 
   const featured = posts[0];
   const side = posts.slice(1, 3);
@@ -155,7 +199,9 @@ const BlogList = () => {
     <section
       ref={ref}
       id="insights"
-      className={`${manrope.className} relative overflow-hidden bg-black pb-20 pt-20 text-white lg:pb-20 lg:pl-28 lg:pt-20`}
+      dir={isAr ? "rtl" : "ltr"}
+      lang={lang}
+      className={`${bodyFont} relative overflow-hidden bg-black pb-20 pt-20 text-white lg:pb-20 lg:pl-28 lg:pt-20`}
     >
       <style>{`
         @keyframes glowFloat { 0%,100%{transform:translate(-50%,0) scale(1)} 50%{transform:translate(-50%,30px) scale(1.12)} }
@@ -213,15 +259,15 @@ const BlogList = () => {
           ) : (
             <>
               <h2
-                className={`${fraunces.className} mt-0 text-3xl font-semibold leading-tight sm:text-3xl lg:text-4xl`}
+                className={`${headingFont} mt-0 text-3xl font-semibold leading-tight sm:text-3xl lg:text-4xl`}
               >
-                {section?.title?.[lang]}{" "}
+                {pick(section?.title, lang)}{" "}
                 <span className="bg-linear-to-r from-[#4169E1] to-indigo-300 bg-clip-text text-transparent">
-                  {section?.highlightText?.[lang]}
+                  {pick(section?.highlightText, lang)}
                 </span>
               </h2>
               <p className="mt-5 text-sm leading-7 text-white/60 sm:text-xs">
-                {section?.subTitle?.[lang]}
+                {pick(section?.subTitle, lang)}
               </p>
             </>
           )}
@@ -271,18 +317,20 @@ const BlogList = () => {
                     }}
                   />
 
-                  <span className="absolute left-5 top-5 rounded-full border border-white/20 bg-black/40 px-4 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-white backdrop-blur">
+                  <span
+                    className={`${tagStyle} absolute start-5 top-5 rounded-full border border-white/20 bg-black/40 px-4 py-1.5 text-[10px] font-semibold text-white backdrop-blur`}
+                  >
                     {featured.tag}
                   </span>
 
-                  <span className="absolute right-5 top-5 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-black/40 text-white backdrop-blur transition duration-300 group-hover:rotate-45 group-hover:border-[#4169E1] group-hover:bg-[#4169E1]">
+                  <span className="absolute end-5 top-5 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-black/40 text-white backdrop-blur transition duration-300 group-hover:rotate-45 group-hover:border-[#4169E1] group-hover:bg-[#4169E1]">
                     <ArrowUpRight size={20} />
                   </span>
 
                   <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
                     <Meta i={featured} />
                     <h3
-                      className={`${fraunces.className} mt-3 text-2xl font-semibold leading-snug transition group-hover:text-[#8aa4ff] sm:text-3xl`}
+                      className={`${headingFont} mt-3 text-2xl font-semibold leading-snug transition group-hover:text-[#8aa4ff] sm:text-3xl`}
                     >
                       {featured.title}
                     </h3>
@@ -335,7 +383,9 @@ const BlogList = () => {
                           className="object-cover transition duration-700 group-hover:scale-110"
                         />
                         <div className="absolute inset-0 bg-linear-to-t from-black/60 via-transparent to-transparent" />
-                        <span className="absolute left-3 top-3 rounded-full border border-white/20 bg-black/40 px-3 py-1 text-[9px] font-semibold uppercase tracking-widest text-white backdrop-blur">
+                        <span
+                          className={`${tagStyle} absolute start-3 top-3 rounded-full border border-white/20 bg-black/40 px-3 py-1 text-[9px] font-semibold text-white backdrop-blur`}
+                        >
                           {p.tag}
                         </span>
                       </div>
@@ -344,7 +394,7 @@ const BlogList = () => {
                         <div>
                           <Meta i={p} />
                           <h3
-                            className={`${fraunces.className} mt-3 text-xl font-semibold leading-snug transition group-hover:text-[#8aa4ff]`}
+                            className={`${headingFont} mt-3 text-xl font-semibold leading-snug transition group-hover:text-[#8aa4ff]`}
                           >
                             {p.title}
                           </h3>
@@ -380,11 +430,11 @@ const BlogList = () => {
               style={{ transitionDelay: show ? "600ms" : "0ms" }}
             >
               <h3
-                className={`${fraunces.className} text-xl font-semibold sm:text-2xl`}
+                className={`${headingFont} text-xl font-semibold sm:text-2xl`}
               >
-                More Insights
+                {ui.more}
               </h3>
-              <span className="h-px flex-1 bg-linear-to-r from-[#4169E1]/60 via-white/10 to-transparent" />
+              <span className="h-px flex-1 bg-linear-to-r from-[#4169E1]/60 via-white/10 to-transparent rtl:bg-linear-to-l" />
             </div>
 
             <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -429,7 +479,9 @@ const BlogList = () => {
                             className="object-cover transition duration-700 group-hover:scale-110"
                           />
                           <div className="absolute inset-0 bg-linear-to-t from-black/60 via-transparent to-transparent" />
-                          <span className="absolute left-3 top-3 rounded-full border border-white/20 bg-black/40 px-3 py-1 text-[9px] font-semibold uppercase tracking-widest text-white backdrop-blur">
+                          <span
+                            className={`${tagStyle} absolute start-3 top-3 rounded-full border border-white/20 bg-black/40 px-3 py-1 text-[9px] font-semibold text-white backdrop-blur`}
+                          >
                             {p.tag}
                           </span>
                         </div>
@@ -438,7 +490,7 @@ const BlogList = () => {
                           <div>
                             <Meta i={p} />
                             <h3
-                              className={`${fraunces.className} mt-3 text-lg font-semibold leading-snug transition group-hover:text-[#8aa4ff]`}
+                              className={`${headingFont} mt-3 text-lg font-semibold leading-snug transition group-hover:text-[#8aa4ff]`}
                             >
                               {p.title}
                             </h3>

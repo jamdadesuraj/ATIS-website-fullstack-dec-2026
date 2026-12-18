@@ -5,10 +5,6 @@ import { appError } from "../../errors/appError";
 import { contactSchema } from "./contacts.validation";
 import { Contact } from "./contacts.model";
 
-// Fields of the referenced service / product that the admin list needs.
-// Adjust to your schemas (e.g. "title" instead of "name").
-const POPULATE_FIELDS = "name";
-
 export const createContact = async (
   req: Request,
   res: Response,
@@ -43,8 +39,6 @@ export const getAllContacts = async (
 
     const [data, total] = await Promise.all([
       Contact.find(filter)
-        .populate("services", POPULATE_FIELDS)
-        .populate("products", POPULATE_FIELDS)
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit),
@@ -79,9 +73,7 @@ export const getContactById = async (
     const contact = await Contact.findOne({
       _id: req.params.id,
       isDeleted: { $ne: true },
-    })
-      .populate("services", POPULATE_FIELDS)
-      .populate("products", POPULATE_FIELDS);
+    });
 
     if (!contact) {
       return next(new appError("Enquiry not found", 404));

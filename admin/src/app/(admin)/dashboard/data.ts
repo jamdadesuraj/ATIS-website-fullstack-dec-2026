@@ -17,13 +17,7 @@ export const stateData: StatType[] = [
     bg: '#EAF2FF', // blue
     change: '0',
   },
-  {
-    icon: 'solar:cart-large-2-bold-duotone',
-    name: 'Total Product Enquiries',
-    amount: '0',
-    bg: '#FFF8E6', // amber
-    change: '0',
-  },
+
   {
     icon: 'solar:box-bold-duotone',
     name: 'Total Products',

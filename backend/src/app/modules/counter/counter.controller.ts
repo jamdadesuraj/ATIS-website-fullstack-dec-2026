@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextFunction, Request, Response } from "express";
 import { Counter } from "./counter.model";
 import { appError } from "../../errors/appError";
@@ -5,9 +6,9 @@ import { counterSchema, updateCounterSchema } from "./counter.validation";
 
 type Lang = "en" | "ar";
 const FIELDS = [
-  "protected",
-  "Nopreservatives",
-  "Wereheretohelp",
+  "ProjectsDelivered",
+  "YearsExperience",
+  "ClientRetention",
   "Happycustomers",
 ] as const;
 
@@ -30,9 +31,9 @@ export const createCounter = async (
     const validateData = counterSchema.parse(req.body);
 
     const existingData = await Counter.findOne({
-      "protected.en": validateData.protected.en,
-      "Nopreservatives.en": validateData.Nopreservatives.en,
-      "Wereheretohelp.en": validateData.Wereheretohelp.en,
+      "ProjectsDelivered.en": validateData.ProjectsDelivered.en,
+      "YearsExperience.en": validateData.YearsExperience.en,
+      "ClientRetention.en": validateData.ClientRetention.en,
       "Happycustomers.en": validateData.Happycustomers.en,
     });
 

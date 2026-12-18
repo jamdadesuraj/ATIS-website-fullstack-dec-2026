@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import React, { createContext, useContext, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { Card, CardBody } from 'react-bootstrap'
@@ -30,6 +30,47 @@ const normalizeText = (value?: Partial<ILocalizedText>): ILocalizedText => ({
 const cleanText = (value: ILocalizedText): ILocalizedText => ({ en: value.en.trim(), ar: value.ar.trim() })
 
 const hasText = (value: ILocalizedText) => Boolean(value.en.trim() || value.ar.trim())
+
+const MAX_FILE_MB = 10 // Cloudinary free plan image limit
+const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024
+const MAX_DIMENSION = 2000 // px, longest side after resize
+
+/** Saved image URL -> URL the browser can load (handles relative /uploads/... paths from the API) */
+const resolveImageUrl = (url: string): string => {
+  if (/^(https?:|blob:|data:|\/\/)/i.test(url)) return url
+
+  try {
+    const origin = new URL(process.env.NEXT_PUBLIC_API_URL ?? '', window.location.origin).origin
+    return `${origin}${url.startsWith('/') ? '' : '/'}${url}`
+  } catch {
+    return url
+  }
+}
+
+/** Resizes + compresses big photos in the browser so uploads stay under the size limit. Falls back to the original file. */
+const optimizeImage = async (file: File): Promise<File> => {
+  // gif/svg would lose animation / vectors, small files do not need it
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1.5 * 1024 * 1024) return file
+
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, MAX_DIMENSION / Math.max(bitmap.width, bitmap.height))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close()
+
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82))
+
+    if (!blob || blob.size >= file.size) return file
+
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp', lastModified: Date.now() })
+  } catch {
+    return file
+  }
+}
 
 /** Sends { en, ar } as key[en] / key[ar] so the server receives a real object, not a JSON string */
 const appendLocalized = (formData: FormData, key: string, value: ILocalizedText) => {
@@ -112,13 +153,16 @@ const ProductForm = ({ initial, submitLabel, onSubmit, onCancel }: ProductFormPr
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const previews = useMemo(() => newFiles.map((file) => URL.createObjectURL(file)), [newFiles])
+  const [isProcessing, setIsProcessing] = useState(false)
+  const [previews, setPreviews] = useState<string[]>([])
 
+  // create + revoke blob URLs inside the effect (safe with React StrictMode)
   useEffect(() => {
-    return () => {
-      previews.forEach((url) => URL.revokeObjectURL(url))
-    }
-  }, [previews])
+    const urls = newFiles.map((file) => URL.createObjectURL(file))
+    setPreviews(urls)
+
+    return () => urls.forEach((url) => URL.revokeObjectURL(url))
+  }, [newFiles])
 
   const totalImages = existingImages.length + newFiles.length
 
@@ -126,7 +170,7 @@ const ProductForm = ({ initial, submitLabel, onSubmit, onCancel }: ProductFormPr
   // handlers
   // -----------------------------------------------------
 
-  const handleFiles = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFiles = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(event.target.files ?? [])
 
     // allow picking the same file again later
@@ -134,15 +178,37 @@ const ProductForm = ({ initial, submitLabel, onSubmit, onCancel }: ProductFormPr
 
     if (picked.length === 0) return
 
-    const remaining = MAX_IMAGES - totalImages
+    const messages: string[] = []
 
-    if (picked.length > remaining) {
-      setError(`You can upload up to ${MAX_IMAGES} images. ${remaining > 0 ? `Only the first ${remaining} were added.` : 'Remove an image first.'}`)
-    } else {
-      setError('')
+    const images = picked.filter((file) => file.type.startsWith('image/'))
+    if (images.length < picked.length) messages.push('Only image files are allowed.')
+
+    const remaining = Math.max(MAX_IMAGES - totalImages, 0)
+    if (images.length > remaining) {
+      messages.push(
+        `You can upload up to ${MAX_IMAGES} images. ${remaining > 0 ? `Only the first ${remaining} were added.` : 'Remove an image first.'}`,
+      )
     }
 
-    setNewFiles((prev) => [...prev, ...picked.slice(0, Math.max(remaining, 0))])
+    setError('')
+    setIsProcessing(true)
+
+    try {
+      const processed = await Promise.all(images.slice(0, remaining).map(optimizeImage))
+
+      const accepted = processed.filter((file) => file.size <= MAX_FILE_BYTES)
+      const rejected = processed.filter((file) => file.size > MAX_FILE_BYTES)
+
+      if (rejected.length > 0) {
+        messages.push(`${rejected.map((f) => f.name).join(', ')} is larger than ${MAX_FILE_MB} MB even after compression.`)
+      }
+
+      setNewFiles((prev) => [...prev, ...accepted])
+    } finally {
+      setIsProcessing(false)
+    }
+
+    if (messages.length > 0) setError(messages.join(' '))
   }
 
   const updateSpec = (index: number, next: ISpecifications) => setSpecifications((prev) => prev.map((row, i) => (i === index ? next : row)))
@@ -179,8 +245,10 @@ const ProductForm = ({ initial, submitLabel, onSubmit, onCancel }: ProductFormPr
       ),
     )
 
-    // Images: kept URLs + newly uploaded files
-    formData.append('existingImages', JSON.stringify(existingImages))
+    // Images: the backend wants the URLs to DELETE (removeImages) + the new files (images).
+    // Everything not listed in removeImages is kept automatically.
+    const removeImages = (initial.images ?? []).filter((url) => !existingImages.includes(url))
+    formData.append('removeImages', JSON.stringify(removeImages))
     newFiles.forEach((file) => formData.append('images', file))
 
     setIsSubmitting(true)
@@ -245,7 +313,14 @@ const ProductForm = ({ initial, submitLabel, onSubmit, onCancel }: ProductFormPr
           {existingImages.map((url, index) => (
             <div key={`${url}-${index}`} className="product-form-thumb">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={url} alt={`Product ${index + 1}`} />
+              <img
+                src={resolveImageUrl(url)}
+                alt={`Product ${index + 1}`}
+                onError={(e) => {
+                  e.currentTarget.style.opacity = '0.25'
+                  e.currentTarget.title = 'Image could not be loaded'
+                }}
+              />
 
               {index === 0 && <span className="product-form-thumb-main">Main</span>}
 
@@ -271,9 +346,9 @@ const ProductForm = ({ initial, submitLabel, onSubmit, onCancel }: ProductFormPr
           {totalImages < MAX_IMAGES && (
             <label className="product-form-thumb product-form-upload" htmlFor="product-images">
               <IconifyIcon icon="solar:gallery-add-bold-duotone" width={26} />
-              <span className="small mt-1">Add images</span>
+              <span className="small mt-1">{isProcessing ? 'Optimizing…' : 'Add images'}</span>
 
-              <input id="product-images" type="file" accept="image/*" multiple hidden onChange={handleFiles} />
+              <input id="product-images" type="file" accept="image/*" multiple hidden disabled={isProcessing} onChange={handleFiles} />
             </label>
           )}
         </div>
@@ -332,7 +407,7 @@ const ProductForm = ({ initial, submitLabel, onSubmit, onCancel }: ProductFormPr
             </button>
           )}
 
-          <button type="submit" className="btn btn-primary d-flex align-items-center gap-2" disabled={isSubmitting}>
+          <button type="submit" className="btn btn-primary d-flex align-items-center gap-2" disabled={isSubmitting || isProcessing}>
             {isSubmitting && <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />}
             {isSubmitting ? 'Saving...' : submitLabel}
           </button>
