@@ -14,9 +14,9 @@ const counter_model_1 = require("./counter.model");
 const appError_1 = require("../../errors/appError");
 const counter_validation_1 = require("./counter.validation");
 const FIELDS = [
-    "protected",
-    "Nopreservatives",
-    "Wereheretohelp",
+    "ProjectsDelivered",
+    "YearsExperience",
+    "ClientRetention",
     "Happycustomers",
 ];
 // ?lang=en|ar -> plain strings instead of { en, ar }
@@ -34,9 +34,9 @@ const createCounter = (req, res, next) => __awaiter(void 0, void 0, void 0, func
     try {
         const validateData = counter_validation_1.counterSchema.parse(req.body);
         const existingData = yield counter_model_1.Counter.findOne({
-            "protected.en": validateData.protected.en,
-            "Nopreservatives.en": validateData.Nopreservatives.en,
-            "Wereheretohelp.en": validateData.Wereheretohelp.en,
+            "ProjectsDelivered.en": validateData.ProjectsDelivered.en,
+            "YearsExperience.en": validateData.YearsExperience.en,
+            "ClientRetention.en": validateData.ClientRetention.en,
             "Happycustomers.en": validateData.Happycustomers.en,
         });
         if (existingData) {

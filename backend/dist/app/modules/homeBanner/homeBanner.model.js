@@ -39,17 +39,23 @@ const localizedText = {
     en: { type: String, required: true, trim: true },
     ar: { type: String, required: true, trim: true },
 };
+const localizedField = {
+    type: new mongoose_1.Schema(localizedText, { _id: false }),
+    required: true,
+};
+const counterSchema = new mongoose_1.Schema({
+    value: { type: String, required: true, trim: true },
+    label: localizedField,
+}, { _id: false });
 const homeBannerSchema = new mongoose_1.Schema({
-    title: { type: new mongoose_1.Schema(localizedText, { _id: false }), required: true },
-    subTitle: {
-        type: new mongoose_1.Schema(localizedText, { _id: false }),
-        required: true,
-    },
-    shortDesc: {
-        type: new mongoose_1.Schema(localizedText, { _id: false }),
-        required: true,
-    },
+    subTitle: localizedField,
+    title: localizedField,
+    highlightText: localizedField,
+    shortDesc: localizedField,
+    slidingText: localizedField,
+    counters: { type: [counterSchema], default: [] },
     bgVideo: { type: String, trim: true }, // image or video URL
+    bannerVideo: { type: String, trim: true }, // image or video URL
     status: {
         type: String,
         enum: ["active", "inactive"],

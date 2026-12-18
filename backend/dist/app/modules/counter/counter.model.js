@@ -40,9 +40,9 @@ const localizedText = new mongoose_1.Schema({
     ar: { type: String, required: true, trim: true },
 }, { _id: false });
 const counterSchema = new mongoose_1.Schema({
-    protected: { type: localizedText, required: true },
-    Nopreservatives: { type: localizedText, required: true },
-    Wereheretohelp: { type: localizedText, required: true },
+    ProjectsDelivered: { type: localizedText, required: true },
+    YearsExperience: { type: localizedText, required: true },
+    ClientRetention: { type: localizedText, required: true },
     Happycustomers: { type: localizedText, required: true },
     isDeleted: { type: Boolean, default: false },
 }, {

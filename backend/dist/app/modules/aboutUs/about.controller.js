@@ -14,31 +14,26 @@ const about_model_1 = require("./about.model");
 const about_validation_1 = require("./about.validation");
 const appError_1 = require("../../errors/appError");
 const cloudinary_helpers_1 = require("../../utils/cloudinary.helpers");
+// These fields are { en, ar } objects
 const LOCALIZED_FIELDS = [
     "title",
     "subTitle",
     "highlightsTitle",
     "shortDesc",
-    "missionTitle",
-    "missionSubTitle",
-    "mission",
-    "vision",
-    "whoWeAreTitle",
-    "whoWeAresubTitle",
-    "whoWeAreHightlightTitle",
-    "whoWeAreDesc",
 ];
-const IMAGE_FIELDS = ["img1", "img2"];
-const getFile = (req, name) => {
-    var _a, _b;
-    const files = req.files;
-    return (_b = (_a = files === null || files === void 0 ? void 0 : files[name]) === null || _a === void 0 ? void 0 : _a[0]) === null || _b === void 0 ? void 0 : _b.path;
-};
+// upload.single("img") -> the Cloudinary URL of the uploaded file
+const getUploadedImg = (req) => { var _a; return (_a = req.file) === null || _a === void 0 ? void 0 : _a.path; };
+// Remove the file uploaded in this request (used on errors / early exits)
+const cleanupUpload = (req) => __awaiter(void 0, void 0, void 0, function* () {
+    const path = getUploadedImg(req);
+    if (path)
+        yield (0, cloudinary_helpers_1.deleteCloudinaryImage)(path);
+});
 const pickLocalizedFromBody = (body) => Object.fromEntries(LOCALIZED_FIELDS.map((f) => [f, body[f]]));
 // ?lang=en|ar -> plain strings instead of { en, ar }
 const pick = (value, lang) => { var _a, _b; return (_b = (_a = value === null || value === void 0 ? void 0 : value[lang]) !== null && _a !== void 0 ? _a : value === null || value === void 0 ? void 0 : value.en) !== null && _b !== void 0 ? _b : ""; };
 const localizeDoc = (doc, lang) => {
-    var _a, _b;
+    var _a;
     const obj = typeof doc.toJSON === "function" ? doc.toJSON() : doc;
     if (lang !== "en" && lang !== "ar")
         return obj;
@@ -47,25 +42,21 @@ const localizeDoc = (doc, lang) => {
             obj[field] = pick(obj[field], lang);
     }
     obj.highlights = ((_a = obj.highlights) !== null && _a !== void 0 ? _a : []).map((h) => (Object.assign(Object.assign({}, h), { title: pick(h.title, lang), desc: pick(h.desc, lang) })));
-    obj.values = ((_b = obj.values) !== null && _b !== void 0 ? _b : []).map((v) => pick(v, lang));
     return obj;
 };
 const createAboutUs = (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     try {
-        const img1 = getFile(req, "img1");
-        const img2 = getFile(req, "img2");
-        if (!img1 || !img2) {
-            yield (0, cloudinary_helpers_1.deleteCloudinaryImages)((0, cloudinary_helpers_1.getUploadedPaths)(req));
-            return next(new appError_1.appError("Both images (img1, img2) are required", 400));
+        const img = getUploadedImg(req);
+        if (!img) {
+            return next(new appError_1.appError("Image (img) is required", 400));
         }
-        const validateData = about_validation_1.aboutUsSchema.parse(Object.assign(Object.assign({}, pickLocalizedFromBody(req.body)), { highlights: (0, cloudinary_helpers_1.parseJson)(req.body.highlights, "highlights"), values: (0, cloudinary_helpers_1.parseJson)(req.body.values, "values"), img1,
-            img2 }));
+        const validateData = about_validation_1.aboutUsSchema.parse(Object.assign(Object.assign({}, pickLocalizedFromBody(req.body)), { highlights: (0, cloudinary_helpers_1.parseJson)(req.body.highlights, "highlights"), img }));
         const existing = yield about_model_1.AboutUs.findOne({
             "title.en": validateData.title.en,
             isDeleted: { $ne: true },
         });
         if (existing) {
-            yield (0, cloudinary_helpers_1.deleteCloudinaryImages)((0, cloudinary_helpers_1.getUploadedPaths)(req));
+            yield cleanupUpload(req);
             return next(new appError_1.appError("About Us already exists", 400));
         }
         const created = yield about_model_1.AboutUs.create(validateData);
@@ -77,7 +68,7 @@ const createAboutUs = (req, res, next) => __awaiter(void 0, void 0, void 0, func
         });
     }
     catch (error) {
-        yield (0, cloudinary_helpers_1.deleteCloudinaryImages)((0, cloudinary_helpers_1.getUploadedPaths)(req));
+        yield cleanupUpload(req);
         next(error);
     }
 });
@@ -106,10 +97,11 @@ const updateAboutUs = (req, res, next) => __awaiter(void 0, void 0, void 0, func
     try {
         const existing = yield about_model_1.AboutUs.findById(req.params.id);
         if (!existing) {
-            yield (0, cloudinary_helpers_1.deleteCloudinaryImages)((0, cloudinary_helpers_1.getUploadedPaths)(req));
+            yield cleanupUpload(req);
             return next(new appError_1.appError("About us not found", 404));
         }
-        const validated = about_validation_1.aboutUsUpdateSchema.parse(Object.assign(Object.assign({}, pickLocalizedFromBody(req.body)), { highlights: (0, cloudinary_helpers_1.parseJson)(req.body.highlights, "highlights"), values: (0, cloudinary_helpers_1.parseJson)(req.body.values, "values"), img1: getFile(req, "img1"), img2: getFile(req, "img2") }));
+        const newImg = getUploadedImg(req);
+        const validated = about_validation_1.aboutUsUpdateSchema.parse(Object.assign(Object.assign({}, pickLocalizedFromBody(req.body)), { highlights: (0, cloudinary_helpers_1.parseJson)(req.body.highlights, "highlights"), img: newImg }));
         // Dot-notation so updating only "ar" doesn't wipe "en"
         const $set = {};
         for (const field of LOCALIZED_FIELDS) {
@@ -124,26 +116,20 @@ const updateAboutUs = (req, res, next) => __awaiter(void 0, void 0, void 0, func
         }
         if (validated.highlights)
             $set.highlights = validated.highlights;
-        if (validated.values)
-            $set.values = validated.values;
-        for (const key of IMAGE_FIELDS) {
-            if (validated[key])
-                $set[key] = validated[key];
-        }
+        if (validated.img)
+            $set.img = validated.img;
         if (Object.keys($set).length === 0) {
-            yield (0, cloudinary_helpers_1.deleteCloudinaryImages)((0, cloudinary_helpers_1.getUploadedPaths)(req));
+            yield cleanupUpload(req);
             return next(new appError_1.appError("No data provided to update", 400));
         }
         const updated = yield about_model_1.AboutUs.findByIdAndUpdate(req.params.id, { $set }, { new: true, runValidators: true });
         if (!updated) {
-            yield (0, cloudinary_helpers_1.deleteCloudinaryImages)((0, cloudinary_helpers_1.getUploadedPaths)(req));
+            yield cleanupUpload(req);
             return next(new appError_1.appError("About us not found", 404));
         }
-        // Delete replaced images only after a successful DB update
-        for (const key of IMAGE_FIELDS) {
-            if (validated[key]) {
-                yield (0, cloudinary_helpers_1.deleteCloudinaryImage)(existing.get(key));
-            }
+        // Delete the replaced image only after a successful DB update
+        if (newImg && existing.img) {
+            yield (0, cloudinary_helpers_1.deleteCloudinaryImage)(existing.img);
         }
         res.status(200).json({
             success: true,
@@ -153,7 +139,7 @@ const updateAboutUs = (req, res, next) => __awaiter(void 0, void 0, void 0, func
         });
     }
     catch (error) {
-        yield (0, cloudinary_helpers_1.deleteCloudinaryImages)((0, cloudinary_helpers_1.getUploadedPaths)(req)); // don't orphan new uploads
+        yield cleanupUpload(req); // don't orphan the new upload
         next(error);
     }
 });

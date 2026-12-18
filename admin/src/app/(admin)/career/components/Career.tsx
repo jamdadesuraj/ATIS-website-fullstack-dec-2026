@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/exhaustive-deps */
 'use client'
 
 import React, { useEffect, useState } from 'react'
@@ -84,22 +85,32 @@ type PairProps = {
 // English and Arabic side by side
 const Pair = ({ label, value, onChange, area, min = 1 }: PairProps) => (
   <Row className="g-2 mb-3">
-    {(['en', 'ar'] as const).map((lang) => (
-      <Col md={6} key={lang}>
-        <Form.Label className="small text-muted mb-1">
-          {label} ({lang === 'en' ? 'English' : 'العربية'})
-        </Form.Label>
-        <Form.Control
-          as={area ? 'textarea' : 'input'}
-          rows={area ? 3 : undefined}
-          dir={lang === 'ar' ? 'rtl' : 'ltr'}
-          required
-          minLength={min}
-          value={value[lang]}
-          onChange={(e) => onChange({ ...value, [lang]: e.target.value })}
-        />
-      </Col>
-    ))}
+    {(['en', 'ar'] as const).map((lang) => {
+      const handleChange = (e: { target: { value: string } }) => onChange({ ...value, [lang]: e.target.value })
+
+      return (
+        <Col md={6} key={lang}>
+          <Form.Label className="small text-muted mb-1">
+            {label} ({lang === 'en' ? 'English' : 'العربية'})
+          </Form.Label>
+
+          {/* two separate branches so `rows` only exists on the textarea */}
+          {area ? (
+            <Form.Control
+              as="textarea"
+              rows={3}
+              dir={lang === 'ar' ? 'rtl' : 'ltr'}
+              required
+              minLength={min}
+              value={value[lang]}
+              onChange={handleChange}
+            />
+          ) : (
+            <Form.Control type="text" dir={lang === 'ar' ? 'rtl' : 'ltr'} required minLength={min} value={value[lang]} onChange={handleChange} />
+          )}
+        </Col>
+      )
+    })}
   </Row>
 )
 
@@ -224,7 +235,7 @@ const Career = () => {
       </div>
 
       {jobs.length === 0 && (
-        <div className="text-center text-muted border border-2 rounded-4 p-5 mb-3" style={{ borderStyle: 'dashed' }}>
+        <div className="text-center text-muted border rounded-4 p-5 mb-3" style={{ borderStyle: 'dashed' }}>
           {section ? 'No jobs yet. Use "Add job" to post the first one.' : 'Save the section heading first, then add jobs.'}
         </div>
       )}
@@ -243,7 +254,7 @@ const Career = () => {
               </div>
             )}
 
-            <div className="flex-grow-1">
+            <div className="grow">
               <h5 className="mb-1">{item.jobTitle.en}</h5>
               <div className="text-muted small mb-2" dir="rtl" style={{ width: 'fit-content' }}>
                 {item.jobTitle.ar}
@@ -318,7 +329,7 @@ const Career = () => {
                 <div key={key} className="bg-light rounded-3 p-3 mb-3">
                   {job[key].map((item, index) => (
                     <div key={index} className="d-flex align-items-center gap-2">
-                      <div className="flex-grow-1">
+                      <div className="grow">
                         <Pair
                           label={`${label} ${index + 1}`}
                           value={item}

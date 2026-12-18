@@ -22,11 +22,7 @@ catch (error) {
 app.use(express_1.default.json());
 // CORS configuration for production
 app.use((0, cors_1.default)({
-    origin: [
-        "https://parwanroastery.com",
-        "https://www.parwanroastery.com",
-        "https://admin.parwanroastery.com",
-    ],
+    origin: ["http://localhost:3000", "http://localhost:3001"],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
     allowedHeaders: [
         "Content-Type",

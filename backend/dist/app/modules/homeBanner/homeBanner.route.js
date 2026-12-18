@@ -8,9 +8,14 @@ const express_1 = __importDefault(require("express"));
 const homeBanner_controller_1 = require("./homeBanner.controller");
 const cloudinary_1 = require("../../config/cloudinary");
 const router = express_1.default.Router();
-router.post("/", cloudinary_1.upload.single("bgVideo"), homeBanner_controller_1.createHomeBanner);
+// Two optional uploads: background (bgVideo) and right-side media (bannerVideo)
+const bannerUploads = cloudinary_1.upload.fields([
+    { name: "bgVideo", maxCount: 1 },
+    { name: "bannerVideo", maxCount: 1 },
+]);
+router.post("/", bannerUploads, homeBanner_controller_1.createHomeBanner);
 router.get("/", homeBanner_controller_1.getAllHomeBanner);
 router.get("/:id", homeBanner_controller_1.homeBannerById);
-router.put("/:id", cloudinary_1.upload.single("bgVideo"), homeBanner_controller_1.updateHomeBannerById);
+router.put("/:id", bannerUploads, homeBanner_controller_1.updateHomeBannerById);
 router.delete("/:id", homeBanner_controller_1.deleteHomeBannerById);
 exports.homeBannerRouter = router;

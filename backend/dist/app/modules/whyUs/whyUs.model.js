@@ -46,11 +46,11 @@ const featureSchema = new mongoose_1.Schema({
 }, { _id: false });
 const whyChooseUsSchema = new mongoose_1.Schema({
     title: { type: localizedText, required: true },
+    highlightText: { type: localizedText, required: true },
     subTitle: { type: localizedText, required: true },
-    desc: { type: localizedText, required: true },
-    image: { type: String, required: true, trim: true },
     features: {
         type: [featureSchema],
+        required: true,
         validate: {
             validator: (v) => v.length > 0,
             message: "At least one feature is required",
@@ -60,13 +60,14 @@ const whyChooseUsSchema = new mongoose_1.Schema({
 }, {
     timestamps: true,
     toJSON: {
-        transform: function (doc, ret) {
-            ret.createdAt = new Date(ret.createdAt).toLocaleString("en-IN", {
-                timeZone: "Asia/Kolkata",
-            });
-            ret.updatedAt = new Date(ret.updatedAt).toLocaleString("en-IN", {
-                timeZone: "Asia/Kolkata",
-            });
+        transform: function (_doc, ret) {
+            for (const key of ["createdAt", "updatedAt"]) {
+                if (ret[key]) {
+                    ret[key] = new Date(ret[key]).toLocaleString("en-IN", {
+                        timeZone: "Asia/Kolkata",
+                    });
+                }
+            }
             return ret;
         },
     },

@@ -18,20 +18,19 @@ const featureSchema = zod_1.z.object({
     title: localized("Feature title"),
     desc: localized("Feature description"),
 });
+const featuresSchema = zod_1.z
+    .array(featureSchema)
+    .min(1, "At least one feature is required");
 exports.whyChooseUsSchema = zod_1.z.object({
     title: localized("Title"),
+    highlightText: localized("Highlight text"),
     subTitle: localized("Subtitle"),
-    desc: localized("Description"),
-    image: zod_1.z.string().min(1, "Image is required"),
-    features: zod_1.z.array(featureSchema).min(1, "At least one feature is required"),
-    isDeleted: zod_1.z.boolean().optional(),
+    features: featuresSchema,
 });
 exports.updateWhyChooseUsSchema = zod_1.z.object({
     title: partialLocalized("Title"),
+    highlightText: partialLocalized("Highlight text"),
     subTitle: partialLocalized("Subtitle"),
-    desc: partialLocalized("Description"),
-    image: zod_1.z.string().optional(),
     // if sent, the whole features array is replaced (each item must be complete)
-    features: zod_1.z.array(featureSchema).min(1).optional(),
-    isDeleted: zod_1.z.boolean().optional(),
+    features: featuresSchema.optional(),
 });

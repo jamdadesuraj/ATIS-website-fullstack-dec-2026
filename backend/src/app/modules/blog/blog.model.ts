@@ -1,5 +1,5 @@
 import mongoose, { Schema } from "mongoose";
-import { IBlogList } from "./blogs.interface";
+import { IBlogList } from "./blog.interface";
 
 const localizedText = {
   en: { type: String, required: true, trim: true },

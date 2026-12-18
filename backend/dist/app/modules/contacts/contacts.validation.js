@@ -1,7 +1,17 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.contactSchema = void 0;
+exports.contactSchema = exports.SUBJECTS = void 0;
 const zod_1 = require("zod");
+// Allowed subject keys. Keep in sync with the SUBJECTS list in the website form.
+exports.SUBJECTS = [
+    "general-enquiry",
+    "product-enquiry",
+    "service-enquiry",
+    "quotation",
+    "support",
+    "partnership",
+    "other",
+];
 exports.contactSchema = zod_1.z.object({
     fullName: zod_1.z
         .string()
@@ -19,18 +29,12 @@ exports.contactSchema = zod_1.z.object({
         .string()
         .trim()
         .regex(/^[+()\d\s-]{6,25}$/, "Enter a valid phone number"),
-    companyName: zod_1.z
-        .string()
-        .trim()
-        .max(150)
+    // optional: "" / null / undefined -> not stored
+    subject: zod_1.z
+        .enum(exports.SUBJECTS, { message: "Invalid subject" })
         .optional()
-        .transform((v) => (v ? v : undefined)), // "" -> not stored
-    productOfInterest: zod_1.z
-        .string()
-        .trim()
-        .min(2, "Product name is required")
-        .max(150),
-    requiredQty: zod_1.z.string().trim().min(1, "Quantity is required").max(50),
+        .or(zod_1.z.literal("").transform(() => undefined))
+        .or(zod_1.z.null().transform(() => undefined)),
     message: zod_1.z
         .string()
         .trim()

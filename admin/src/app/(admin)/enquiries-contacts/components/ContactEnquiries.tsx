@@ -9,40 +9,77 @@ import { toast } from 'react-toastify'
 
 const ITEMS_PER_PAGE = 10
 
-// Keys checked, in order, to find a service / product name
-const NAME_KEYS = ['name', 'title', 'serviceName', 'productName', 'heading', 'label']
-
-// A name can be plain text or { en, ar }
-const pickText = (value: unknown): string => {
-  if (typeof value === 'string') return value.trim()
-  if (value && typeof value === 'object') {
-    const text = value as { en?: string; ar?: string }
-    return text.en?.trim() || text.ar?.trim() || ''
-  }
-  return ''
+// Subject keys saved by the website form -> label shown here.
+// Keep in sync with the SUBJECTS list in the backend and in the website form.
+const SUBJECT_LABELS: Record<string, string> = {
+  'general-enquiry': 'General Enquiry',
+  'product-enquiry': 'Product Enquiry',
+  'service-enquiry': 'Service Enquiry',
+  quotation: 'Request a Quotation',
+  support: 'Support',
+  partnership: 'Partnership',
+  other: 'Other',
 }
 
-// `ref` is the populated service / product object.
-// If the backend did not populate it (it is only an id string), there is no name to show.
-const getName = (ref: unknown) => {
-  if (!ref || typeof ref !== 'object') return '—'
-
-  const item = ref as Record<string, unknown>
-
-  for (const key of NAME_KEYS) {
-    const text = pickText(item[key])
-    if (text) return text
-  }
-
-  return '—'
+type Enquiry = {
+  _id: string
+  fullName?: string
+  emailAddress?: string
+  phone?: string
+  subject?: string
+  message?: string
+  createdAt?: unknown
+  [key: string]: unknown
 }
 
-// e.g. 16 Dec 2026, 02:30 pm
-const formatDate = (value?: string) => {
+// Keys tried first when hunting for the list inside a response object
+const LIST_KEYS = ['data', 'items', 'docs', 'results', 'result', 'contacts', 'enquiries', 'list', 'rows', 'records']
+
+// Finds the list in a plain array or anywhere inside a nested response object
+const pickArray = (value: unknown, depth = 0): unknown[] => {
+  if (Array.isArray(value)) return value
+  if (!value || typeof value !== 'object' || depth > 4) return []
+
+  const obj = value as Record<string, unknown>
+
+  for (const key of LIST_KEYS) {
+    const list = pickArray(obj[key], depth + 1)
+    if (list.length) return list
+  }
+  for (const key of Object.keys(obj)) {
+    const list = pickArray(obj[key], depth + 1)
+    if (list.length) return list
+  }
+  return []
+}
+
+const subjectLabel = (value?: string) => {
   if (!value) return '—'
+  return SUBJECT_LABELS[value] ?? value
+}
 
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
+// Mongo ObjectIds start with the creation time (seconds, 8 hex chars)
+const dateFromObjectId = (id?: string): Date | null => {
+  if (!id || !/^[0-9a-fA-F]{24}$/.test(id)) return null
+  return new Date(parseInt(id.slice(0, 8), 16) * 1000)
+}
+
+// Legacy backend text like "16/12/2026, 2:54:50 pm" (day first)
+const LEGACY_DATE = /^\d{1,2}\/\d{1,2}\/\d{4}/
+
+// Shows createdAt from an ISO string, a timestamp, a Date, or the older
+// pre-formatted text. Falls back to the date inside the _id if createdAt is missing.
+const formatDate = (value: unknown, id?: string) => {
+  if (typeof value === 'string' && LEGACY_DATE.test(value.trim())) return value.trim()
+
+  let date: Date | null = null
+
+  if (value instanceof Date) date = value
+  else if (typeof value === 'number') date = new Date(value)
+  else if (typeof value === 'string' && value.trim()) date = new Date(value)
+
+  if (!date || Number.isNaN(date.getTime())) date = dateFromObjectId(id)
+  if (!date || Number.isNaN(date.getTime())) return '—'
 
   return date.toLocaleString('en-GB', {
     day: '2-digit',
@@ -57,9 +94,10 @@ const formatDate = (value?: string) => {
 const ContactEnquiries = () => {
   const [currentPage, setCurrentPage] = useState(1)
 
-  const { data: contactData = [], isLoading, isError, refetch } = useGetContactQuery()
-  console.log(contactData, 'contact')
+  const { data: contactResponse, isLoading, isError, refetch } = useGetContactQuery()
   const [deleteEnquiry, { isLoading: isDeleting }] = useDeleteContactMutation()
+
+  const contactData = pickArray(contactResponse) as Enquiry[]
 
   // pagination
   const totalPages = Math.max(1, Math.ceil(contactData.length / ITEMS_PER_PAGE))
@@ -115,15 +153,14 @@ const ContactEnquiries = () => {
               <table className="table table-hover table-bordered align-middle mb-0">
                 <thead className="bg-light-subtle">
                   <tr>
-                    <th>Sr No.</th>
-                    <th>Date</th>
-                    <th>Full Name</th>
-                    <th>Email Address</th>
-                    <th>Phone</th>
-                    <th>Service</th>
-                    <th>Product</th>
-                    <th>Message</th>
-                    <th>Action</th>
+                    <th className="text-nowrap">Sr No.</th>
+                    <th className="text-nowrap">Full Name</th>
+                    <th className="text-nowrap">Email Address</th>
+                    <th className="text-nowrap">Phone</th>
+                    <th className="text-nowrap">Subject</th>
+                    <th className="text-nowrap">Message</th>
+                    <th className="text-nowrap">Date</th>
+                    <th className="text-nowrap">Action</th>
                   </tr>
                 </thead>
 
@@ -131,18 +168,18 @@ const ContactEnquiries = () => {
                   {currentItems.length ? (
                     currentItems.map((item, idx) => (
                       <tr key={item._id}>
-                        <td>{startIndex + idx + 1}</td>
-                        <td className="text-nowrap">{formatDate(item.createdAt)}</td>
-                        <td>{item.fullName}</td>
-                        <td>
+                        <td className="text-nowrap">{startIndex + idx + 1}</td>
+
+                        <td className="text-nowrap">{item.fullName}</td>
+                        <td className="text-nowrap">
                           <a href={`mailto:${item.emailAddress}`}>{item.emailAddress}</a>
                         </td>
                         <td className="text-nowrap">{item.phone}</td>
-                        <td>{getName(item.services)}</td>
-                        <td>{getName(item.products)}</td>
+                        <td className="text-nowrap">{subjectLabel(item.subject)}</td>
                         <td dir="auto" className="text-break" style={{ minWidth: 240, whiteSpace: 'pre-line' }}>
                           {item.message}
                         </td>
+                        <td className="text-nowrap">{formatDate(item.createdAt, item._id)}</td>
                         <td>
                           <button
                             type="button"
@@ -157,7 +194,7 @@ const ContactEnquiries = () => {
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={9} className="text-center">
+                      <td colSpan={8} className="text-center">
                         No data found
                       </td>
                     </tr>

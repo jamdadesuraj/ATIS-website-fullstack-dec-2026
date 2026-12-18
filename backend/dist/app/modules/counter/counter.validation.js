@@ -8,16 +8,16 @@ const localized = (label) => zod_1.z.object({
 });
 const partialLocalized = (label) => localized(label).partial().optional();
 exports.counterSchema = zod_1.z.object({
-    protected: localized("Protected"),
-    Nopreservatives: localized("No preservatives"),
-    Wereheretohelp: localized("We're here to help"),
+    ProjectsDelivered: localized("Projects delivered"),
+    YearsExperience: localized("Years experience"),
+    ClientRetention: localized("Client retention"),
     Happycustomers: localized("Happy customers"),
     isDeleted: zod_1.z.boolean().optional(),
 });
 exports.updateCounterSchema = zod_1.z.object({
-    protected: partialLocalized("Protected"),
-    Nopreservatives: partialLocalized("No preservatives"),
-    Wereheretohelp: partialLocalized("We're here to help"),
+    ProjectsDelivered: partialLocalized("Projects delivered"),
+    YearsExperience: partialLocalized("Years experience"),
+    ClientRetention: partialLocalized("Client retention"),
     Happycustomers: partialLocalized("Happy customers"),
     isDeleted: zod_1.z.boolean().optional(),
 });

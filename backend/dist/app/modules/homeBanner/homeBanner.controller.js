@@ -14,8 +14,16 @@ const homeBanner_model_1 = require("./homeBanner.model");
 const appError_1 = require("../../errors/appError");
 const homeBanner_validation_1 = require("./homeBanner.validation");
 const cloudinary_1 = require("../../config/cloudinary");
-// Only these fields are { en, ar } objects. `status` is a plain string.
-const LOCALIZED_FIELDS = ["title", "subTitle", "shortDesc"];
+// These fields are { en, ar } objects. `status` is a plain string.
+const LOCALIZED_FIELDS = [
+    "title",
+    "subTitle",
+    "highlightText",
+    "slidingText",
+    "shortDesc",
+];
+// Fields that may arrive as JSON strings in multipart/form-data
+const JSON_FIELDS = [...LOCALIZED_FIELDS, "counters"];
 // "https://res.cloudinary.com/x/video/upload/v123/folder/abc.mp4" -> "folder/abc"
 // (same pattern for /image/upload/ URLs)
 const getPublicIdFromUrl = (url) => {
@@ -40,27 +48,63 @@ const deleteCloudinaryMedia = (url) => __awaiter(void 0, void 0, void 0, functio
         console.error("Cloudinary media deletion failed:", err);
     }
 });
+// Uploaded files from upload.fields([...]) -> { bgVideo: [file], bannerVideo: [file] }
+const getFiles = (req) => { var _a; return (_a = req.files) !== null && _a !== void 0 ? _a : {}; };
+// Delete every file uploaded in this request (used on errors / early exits)
+const deleteUploadedFiles = (req) => __awaiter(void 0, void 0, void 0, function* () {
+    const all = Object.values(getFiles(req)).flat();
+    yield Promise.all(all.map((f) => deleteCloudinaryMedia(f.path)));
+});
+// multipart/form-data can send objects as JSON strings -> parse them safely
+const parseJson = (value) => {
+    if (typeof value !== "string")
+        return value;
+    try {
+        return JSON.parse(value);
+    }
+    catch (_a) {
+        return value;
+    }
+};
+const parseBody = (body) => {
+    const out = Object.assign({}, body);
+    for (const field of JSON_FIELDS) {
+        if (out[field] !== undefined)
+            out[field] = parseJson(out[field]);
+    }
+    return out;
+};
 // ?lang=en|ar -> returns plain strings instead of { en, ar }
 const localizeBanner = (banner, lang) => {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e;
     const obj = typeof banner.toJSON === "function" ? banner.toJSON() : banner;
     if (lang !== "en" && lang !== "ar")
         return obj;
     for (const field of LOCALIZED_FIELDS) {
         obj[field] = (_d = (_b = (_a = obj[field]) === null || _a === void 0 ? void 0 : _a[lang]) !== null && _b !== void 0 ? _b : (_c = obj[field]) === null || _c === void 0 ? void 0 : _c.en) !== null && _d !== void 0 ? _d : "";
     }
+    obj.counters = ((_e = obj.counters) !== null && _e !== void 0 ? _e : []).map((c) => {
+        var _a, _b, _c, _d;
+        return (Object.assign(Object.assign({}, c), { label: (_d = (_b = (_a = c.label) === null || _a === void 0 ? void 0 : _a[lang]) !== null && _b !== void 0 ? _b : (_c = c.label) === null || _c === void 0 ? void 0 : _c.en) !== null && _d !== void 0 ? _d : "" }));
+    });
     return obj;
 };
 const createHomeBanner = (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a, _b;
+    var _a, _b, _c, _d;
     try {
-        const { title, subTitle, shortDesc, status } = req.body;
-        const bgVideo = (_a = req.file) === null || _a === void 0 ? void 0 : _a.path; // optional image or video URL
+        const { title, subTitle, highlightText, slidingText, shortDesc, counters, status, } = parseBody(req.body);
+        const files = getFiles(req);
+        const bgVideo = (_b = (_a = files.bgVideo) === null || _a === void 0 ? void 0 : _a[0]) === null || _b === void 0 ? void 0 : _b.path; // optional image or video URL
+        const bannerVideo = (_d = (_c = files.bannerVideo) === null || _c === void 0 ? void 0 : _c[0]) === null || _d === void 0 ? void 0 : _d.path; // optional image or video URL
         const validatedData = homeBanner_validation_1.homeBannerSchema.parse({
             title,
             subTitle,
+            highlightText,
+            slidingText,
             shortDesc,
+            counters,
             bgVideo,
+            bannerVideo,
             status,
         });
         const existingHomeBanner = yield homeBanner_model_1.HomeBanner.findOne({
@@ -68,7 +112,7 @@ const createHomeBanner = (req, res, next) => __awaiter(void 0, void 0, void 0, f
             "title.ar": validatedData.title.ar,
         });
         if (existingHomeBanner) {
-            yield deleteCloudinaryMedia(bgVideo);
+            yield deleteUploadedFiles(req);
             return next(new appError_1.appError("Banner already exists", 400));
         }
         const homeBanner = yield homeBanner_model_1.HomeBanner.create(validatedData);
@@ -80,7 +124,7 @@ const createHomeBanner = (req, res, next) => __awaiter(void 0, void 0, void 0, f
         });
     }
     catch (error) {
-        yield deleteCloudinaryMedia((_b = req.file) === null || _b === void 0 ? void 0 : _b.path);
+        yield deleteUploadedFiles(req);
         next(error);
     }
 });
@@ -128,19 +172,25 @@ const homeBannerById = (req, res, next) => __awaiter(void 0, void 0, void 0, fun
 });
 exports.homeBannerById = homeBannerById;
 const updateHomeBannerById = (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a, _b, _c, _d, _e, _f;
+    var _a, _b, _c, _d;
     try {
         const homeBannerId = req.params.id;
         const existingBanner = yield homeBanner_model_1.HomeBanner.findById(homeBannerId);
         if (!existingBanner) {
-            yield deleteCloudinaryMedia((_a = req.file) === null || _a === void 0 ? void 0 : _a.path);
+            yield deleteUploadedFiles(req);
             return next(new appError_1.appError("Home Banner not found", 404));
         }
-        const { title, subTitle, shortDesc, status } = req.body;
-        const validatedData = homeBanner_validation_1.homeBannerUpdateSchema.parse(Object.assign({ title,
+        const { title, subTitle, highlightText, slidingText, shortDesc, counters, status, } = parseBody(req.body);
+        const files = getFiles(req);
+        const newBgVideo = (_b = (_a = files.bgVideo) === null || _a === void 0 ? void 0 : _a[0]) === null || _b === void 0 ? void 0 : _b.path;
+        const newBannerVideo = (_d = (_c = files.bannerVideo) === null || _c === void 0 ? void 0 : _c[0]) === null || _d === void 0 ? void 0 : _d.path;
+        const validatedData = homeBanner_validation_1.homeBannerUpdateSchema.parse(Object.assign(Object.assign({ title,
             subTitle,
+            highlightText,
+            slidingText,
             shortDesc,
-            status }, (((_b = req.file) === null || _b === void 0 ? void 0 : _b.path) && { bgVideo: req.file.path })));
+            counters,
+            status }, (newBgVideo && { bgVideo: newBgVideo })), (newBannerVideo && { bannerVideo: newBannerVideo })));
         // Flatten to dot-notation so updating only "ar" doesn't wipe "en"
         const $set = {};
         for (const field of LOCALIZED_FIELDS) {
@@ -153,22 +203,29 @@ const updateHomeBannerById = (req, res, next) => __awaiter(void 0, void 0, void 
                 }
             });
         }
+        if (validatedData.counters)
+            $set.counters = validatedData.counters;
         if (validatedData.bgVideo)
             $set.bgVideo = validatedData.bgVideo;
+        if (validatedData.bannerVideo)
+            $set.bannerVideo = validatedData.bannerVideo;
         if (validatedData.status)
             $set.status = validatedData.status;
         if (Object.keys($set).length === 0) {
-            yield deleteCloudinaryMedia((_c = req.file) === null || _c === void 0 ? void 0 : _c.path);
+            yield deleteUploadedFiles(req);
             return next(new appError_1.appError("No data provided to update", 400));
         }
         const updatedHomeBanner = yield homeBanner_model_1.HomeBanner.findByIdAndUpdate(homeBannerId, { $set }, { new: true, runValidators: true });
         if (!updatedHomeBanner) {
-            yield deleteCloudinaryMedia((_d = req.file) === null || _d === void 0 ? void 0 : _d.path);
+            yield deleteUploadedFiles(req);
             return next(new appError_1.appError("Home Banner not found", 404));
         }
-        // Delete old video only after successful DB update
-        if (((_e = req.file) === null || _e === void 0 ? void 0 : _e.path) && existingBanner.bgVideo) {
+        // Delete old media only after successful DB update
+        if (newBgVideo && existingBanner.bgVideo) {
             yield deleteCloudinaryMedia(existingBanner.bgVideo);
+        }
+        if (newBannerVideo && existingBanner.bannerVideo) {
+            yield deleteCloudinaryMedia(existingBanner.bannerVideo);
         }
         return res.status(200).json({
             success: true,
@@ -178,7 +235,7 @@ const updateHomeBannerById = (req, res, next) => __awaiter(void 0, void 0, void 
         });
     }
     catch (error) {
-        yield deleteCloudinaryMedia((_f = req.file) === null || _f === void 0 ? void 0 : _f.path); // don't orphan the new upload
+        yield deleteUploadedFiles(req); // don't orphan the new uploads
         next(error);
     }
 });
@@ -190,6 +247,7 @@ const deleteHomeBannerById = (req, res, next) => __awaiter(void 0, void 0, void 
             return next(new appError_1.appError("Banner not found", 404));
         }
         yield deleteCloudinaryMedia(homeBanner.bgVideo);
+        yield deleteCloudinaryMedia(homeBanner.bannerVideo);
         res.status(200).json({
             success: true,
             statusCode: 200,

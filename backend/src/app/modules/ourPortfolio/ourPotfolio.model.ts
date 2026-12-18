@@ -1,5 +1,5 @@
 import mongoose, { Schema } from "mongoose";
-import { IPortfolioSection } from "./portfolio.interface";
+import { IPortfolioSection } from "./ourPotfolio.interface";
 
 const localizedText = {
   en: { type: String, required: true, trim: true },

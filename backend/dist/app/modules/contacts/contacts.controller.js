@@ -10,6 +10,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.deleteContact = exports.getContactById = exports.getAllContacts = exports.createContact = void 0;
+const mongoose_1 = require("mongoose");
 const appError_1 = require("../../errors/appError");
 const contacts_validation_1 = require("./contacts.validation");
 const contacts_model_1 = require("./contacts.model");
@@ -58,6 +59,9 @@ const getAllContacts = (req, res, next) => __awaiter(void 0, void 0, void 0, fun
 exports.getAllContacts = getAllContacts;
 const getContactById = (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     try {
+        if (!(0, mongoose_1.isValidObjectId)(req.params.id)) {
+            return next(new appError_1.appError("Enquiry not found", 404));
+        }
         const contact = yield contacts_model_1.Contact.findOne({
             _id: req.params.id,
             isDeleted: { $ne: true },
@@ -79,6 +83,9 @@ const getContactById = (req, res, next) => __awaiter(void 0, void 0, void 0, fun
 exports.getContactById = getContactById;
 const deleteContact = (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     try {
+        if (!(0, mongoose_1.isValidObjectId)(req.params.id)) {
+            return next(new appError_1.appError("Enquiry not found", 404));
+        }
         const contact = yield contacts_model_1.Contact.findOneAndUpdate({ _id: req.params.id, isDeleted: { $ne: true } }, { $set: { isDeleted: true } }, { new: true });
         if (!contact) {
             return next(new appError_1.appError("Enquiry not found", 404));

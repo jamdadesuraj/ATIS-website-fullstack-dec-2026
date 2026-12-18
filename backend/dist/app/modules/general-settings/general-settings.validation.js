@@ -25,17 +25,26 @@ const optionalPhone = zod_1.z
 ])
     .optional();
 // accepts a pasted <iframe ...> or just the URL, and stores only the src
-const mapEmbed = zod_1.z.string().trim().optional();
+const mapEmbed = zod_1.z
+    .string()
+    .trim()
+    .transform((v) => { var _a, _b; return (_b = (_a = v.match(/src=["']([^"']+)["']/i)) === null || _a === void 0 ? void 0 : _a[1]) !== null && _b !== void 0 ? _b : v; })
+    .optional();
 exports.updateGeneralSettingsSchema = zod_1.z.object({
     logo: zod_1.z.string().optional(),
     favicon: zod_1.z.string().optional(),
     mobileNo: optionalPhone,
     alternateMobileNo: optionalPhone,
+    whatsappNo: optionalPhone,
     mail: optionalEmail,
     alternateEmail: optionalEmail,
-    address: localized,
-    addressIframe: mapEmbed,
+    headOfficeAddress: localized,
+    branchOfficeAddress: localized,
+    headOfficeIframe: mapEmbed,
+    branchOfficeIframe: mapEmbed,
     workingHrs: localized,
+    slidingText: localized,
+    aboutIntroVideo: optionalUrl,
     facebook: optionalUrl,
     instagram: optionalUrl,
     linkedin: optionalUrl,
