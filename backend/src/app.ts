@@ -22,7 +22,16 @@ app.use(express.json());
 // CORS configuration for production
 app.use(
   cors({
-    origin: ["http://localhost:3000", "http://localhost:3001"],
+    origin: [
+      "http://localhost:3000",
+      "http://localhost:3001",
+      "http://31.97.207.6:6000",
+      "http://31.97.207.6:6001",
+      "https://www.atisuae.com/",
+      "http://www.atisuae.com/",
+      "https://www.admin.atisuae.com/",
+      "http://www.admin.atisuae.com/",
+    ],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
     allowedHeaders: [
       "Content-Type",
