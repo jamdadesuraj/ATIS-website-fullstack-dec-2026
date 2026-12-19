@@ -2,10 +2,11 @@
 "use client";
 import { useEffect, useRef } from "react";
 
-const COLOR = "65,105,225"; // royal blue (RGB). Teal ke liye: "0,230,170"
-const DENSITY = 9000; // zyada number = kam dots
-const MAX_DIST = 140; // dots ke beech line banne ki max doori
-const SPEED = 0.25; // dots ki raftaar
+const COLOR = "65,105,225"; // royal blue (RGB). Teal: "0,230,170"
+const DENSITY = 9000; // bigger number = fewer dots
+const MAX_DIST = 140; // max distance for a line between dots
+const SPEED = 0.5; // dot speed
+const RESPECT_REDUCED_MOTION = false; // false = always animate
 
 type Particle = { x: number; y: number; vx: number; vy: number; r: number };
 
@@ -18,33 +19,15 @@ const ParticleBackground = () => {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const reduceMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const reduceMotion =
+      RESPECT_REDUCED_MOTION &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     let w = 0;
     let h = 0;
     let raf = 0;
     let particles: Particle[] = [];
     const mouse = { x: -9999, y: -9999 };
-
-    const init = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = window.innerWidth;
-      h = window.innerHeight;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const count = Math.min(Math.floor((w * h) / DENSITY), 160);
-      particles = Array.from({ length: count }, () => ({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        vx: (Math.random() - 0.5) * SPEED * 2,
-        vy: (Math.random() - 0.5) * SPEED * 2,
-        r: Math.random() * 1.2 + 0.6,
-      }));
-    };
 
     const draw = () => {
       ctx.clearRect(0, 0, w, h);
@@ -83,7 +66,7 @@ const ParticleBackground = () => {
           }
         }
 
-        // mouse ke paas wale dots mouse se judte hain
+        // dots near the mouse connect to it
         const mx = a.x - mouse.x;
         const my = a.y - mouse.y;
         const md = mx * mx + my * my;
@@ -100,6 +83,26 @@ const ParticleBackground = () => {
       if (!reduceMotion) raf = requestAnimationFrame(draw);
     };
 
+    const init = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const count = Math.min(Math.floor((w * h) / DENSITY), 160);
+      particles = Array.from({ length: count }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() - 0.5) * SPEED * 2,
+        vy: (Math.random() - 0.5) * SPEED * 2,
+        r: Math.random() * 1.2 + 0.6,
+      }));
+
+      if (reduceMotion) draw(); // static redraw after resize
+    };
+
     const onMove = (e: MouseEvent) => {
       mouse.x = e.clientX;
       mouse.y = e.clientY;
@@ -108,23 +111,22 @@ const ParticleBackground = () => {
       mouse.x = -9999;
       mouse.y = -9999;
     };
-    const onResize = () => init();
     const onVisibility = () => {
       cancelAnimationFrame(raf);
       if (!document.hidden && !reduceMotion) raf = requestAnimationFrame(draw);
     };
 
     init();
-    draw();
+    if (!reduceMotion) raf = requestAnimationFrame(draw);
 
-    window.addEventListener("resize", onResize);
+    window.addEventListener("resize", init);
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseout", onLeave);
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", init);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseout", onLeave);
       document.removeEventListener("visibilitychange", onVisibility);
@@ -135,7 +137,7 @@ const ParticleBackground = () => {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-1 h-full w-full opacity-[0.10]"
+      className="pointer-events-none fixed inset-0 z-1 h-full w-full opacity-30"
     />
   );
 };
